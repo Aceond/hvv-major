@@ -51,6 +51,7 @@ export async function listEventChampions(eventId: string): Promise<EventChampion
     .eq('event_id', eventId)
   return ((data ?? []) as any[]).map((c) => ({
     ...c,
+    image: c.image ?? null,
     group_name: c.group?.name ?? null,
     team_name: c.team?.name ?? null,
     team_tag: c.team?.tag ?? null,
@@ -77,6 +78,22 @@ export async function saveEventChampion(
   await supabase
     .from('event_champions')
     .upsert({ event_id: eventId, group_id: groupId, team_id: teamId }, { onConflict: 'event_id,group_id' })
+}
+
+/** 保存某赛事某组别的冠军海报（压缩 data URL；要求该组别已录入冠军队伍） */
+export async function saveChampionImage(
+  eventId: string,
+  groupId: string,
+  image: string | null,
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) {
+    return
+  }
+  await supabase
+    .from('event_champions')
+    .update({ image })
+    .eq('event_id', eventId)
+    .eq('group_id', groupId)
 }
 
 /** 自动判定某赛事各组的冠军（从各组淘汰赛总决赛胜者生成），返回写入的组别数 */

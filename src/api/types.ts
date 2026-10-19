@@ -56,6 +56,7 @@ export interface EventChampion {
   event_id: string
   group_id: string
   team_id: string
+  image?: string | null // 组别冠军海报（压缩 data URL，首页轮播展示）
   group_name?: string | null // 组别名（联表）
   team_name?: string | null // 队伍名（联表）
   team_tag?: string | null // 队标（联表）

@@ -1,26 +1,33 @@
 # Kong 声明式配置：把 /auth /rest /realtime 聚合到 8000 端口
-# 前端 @supabase/supabase-js 只认一个 SUPABASE_URL，走这个入口即可零改动
+# 关键：strip_path: true + paths 带尾部 /，剥掉 API 版本前缀（/rest/v1/xxx → /xxx）
+# 前端 @supabase/supabase-js 按 /auth/v1、/rest/v1、/realtime/v1 访问
+# ⚠ 每个路由必须挂 cors plugin（官方同款）：浏览器跨域登录的 OPTIONS preflight 由 Kong 直接应答
 _format_version: "3.0"
 services:
   - name: auth
-    url: http://gotrue:9999
+    url: http://gotrue:9999/
     routes:
       - name: auth-route
-        paths: ["/auth"]
-        strip_path: false
-        preserve_host: true
+        paths: ["/auth/v1/"]
+        strip_path: true
+    plugins:
+      - name: cors
   - name: rest
-    url: http://postgrest:3000
+    url: http://postgrest:3000/
     routes:
       - name: rest-route
-        paths: ["/rest"]
-        strip_path: false
-        preserve_host: true
+        paths: ["/rest/v1/"]
+        strip_path: true
+    plugins:
+      - name: cors
   - name: realtime
-    url: http://realtime:4000
+    # upstream 主机名必须带 realtime-dev. 前缀：Realtime 从 Host 头解析 tenant
+    url: http://realtime-dev.supabase-realtime:4000/socket
+    protocol: ws
     routes:
       - name: realtime-route
-        paths: ["/realtime"]
-        strip_path: false
-        preserve_host: true
+        paths: ["/realtime/v1/"]
+        strip_path: true
         protocols: ["http", "https"]
+    plugins:
+      - name: cors

@@ -36,6 +36,9 @@ services:
     environment:
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_JWT_EXP: "3600"
+      # ⚠ 必须显式配置：gotrue 查询用户用 aud = $GOTRUE_JWT_AUD，
+      # 不配则查 aud=''（空），而迁移用户的 aud='authenticated' → 登录永远 0 行
+      GOTRUE_JWT_AUD: authenticated
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${AUTH_DB_PASSWORD}@postgres:5432/postgres
       GOTRUE_API_HOST: 0.0.0.0
@@ -63,7 +66,9 @@ services:
         condition: service_healthy
 
   realtime:
-    image: supabase/realtime:latest
+    # 官方自托管 compose 同款版本：v2.102.3 与 HS256 的 API_JWT_SECRET 配套
+    # ⚠ latest(2.143.3) 是托管平台构建，JWT 验证走非对称密钥体系，HS256 secret 会 401
+    image: supabase/realtime:v2.102.3
     container_name: hvv-realtime
     restart: unless-stopped
     environment:
@@ -85,6 +90,11 @@ services:
       DNS_NODES: "''"
       RLIMIT_NOFILE: "10000"
       SECURE_CHANNELS: "false"
+    networks:
+      default:
+        aliases:
+          # Realtime 2.x 从 Host 头解析 tenant：必须带 realtime-dev. 前缀（默认租户 ID）
+          - realtime-dev.supabase-realtime
     depends_on:
       postgres:
         condition: service_healthy
@@ -109,3 +119,7 @@ services:
 
 volumes:
   pgdata:
+
+networks:
+  default:
+    name: hvv-backend_default

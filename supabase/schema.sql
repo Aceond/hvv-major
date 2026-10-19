@@ -1389,9 +1389,13 @@ create table if not exists public.event_champions (
   event_id uuid not null references public.events (id) on delete cascade,
   group_id uuid not null references public.groups (id),
   team_id uuid not null references public.teams (id),
+  image text,                        -- 组别冠军海报（压缩 data URL，首页冠军轮播展示）
   created_at timestamptz not null default now(),
   unique (event_id, group_id)
 );
+
+-- 兼容：老库补充组别冠军海报字段（可安全重复执行）
+alter table public.event_champions add column if not exists image text;
 
 drop policy if exists event_champions_select on public.event_champions;
 create policy event_champions_select on public.event_champions

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { EventChampion, EventItem, Group, Team } from '@/api/types'
-import { listEvents, listEventChampions, resolveEventChampions, saveEventChampion, updateEvent } from '@/api/event'
+import { listEvents, listEventChampions, resolveEventChampions, saveEventChampion, saveChampionImage, updateEvent } from '@/api/event'
 import { listGroups } from '@/api/match'
 import { listTeams } from '@/api/admin'
 
@@ -15,6 +15,8 @@ const saving = ref(false)
 const selectedEventId = ref<string>('')
 const bannerUrl = ref('')
 const bannerPreview = ref(false)
+/** 组别 → 冠军海报（压缩 data URL），上传后统一保存 */
+const imageMap = ref<Record<string, string>>({})
 
 const selectedEvent = computed(() => events.value.find((e) => e.id === selectedEventId.value) ?? null)
 
@@ -41,6 +43,9 @@ async function loadChampions() {
   try {
     champions.value = await listEventChampions(selectedEventId.value)
     bannerUrl.value = selectedEvent.value?.banner_url ?? ''
+    imageMap.value = Object.fromEntries(
+      champions.value.filter((c) => c.image).map((c) => [c.group_id, c.image as string]),
+    )
   } finally {
     loading.value = false
   }
@@ -158,6 +163,55 @@ async function onPickBanner(file: File | undefined) {
   }
 }
 
+/** 选择某组别冠军海报（压缩 data URL 暂存，等保存） */
+async function onPickChampionImage(file: File | undefined, groupId: string) {
+  if (!file) return
+  try {
+    imageMap.value[groupId] = await compressImage(file)
+  } catch {
+    try {
+      imageMap.value[groupId] = await readAsDataUrl(file)
+    } catch {
+      ElMessage.error('图片读取失败')
+    }
+  }
+}
+
+/** 保存某组别冠军海报（要求该组别已录入冠军队伍） */
+async function saveChampionImageBtn(groupId: string) {
+  if (!selectedEventId.value) return
+  if (!pickMap.value.get(groupId)) {
+    ElMessage.warning('请先选择该组别的冠军队伍，再上传海报')
+    return
+  }
+  saving.value = true
+  try {
+    await saveChampionImage(selectedEventId.value, groupId, imageMap.value[groupId] ?? null)
+    champions.value = await listEventChampions(selectedEventId.value)
+    ElMessage.success('冠军海报已保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+/** 移除某组别冠军海报 */
+async function removeChampionImage(groupId: string) {
+  if (!selectedEventId.value) return
+  saving.value = true
+  try {
+    delete imageMap.value[groupId]
+    await saveChampionImage(selectedEventId.value, groupId, null)
+    champions.value = await listEventChampions(selectedEventId.value)
+    ElMessage.success('已移除海报')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '移除失败')
+  } finally {
+    saving.value = false
+  }
+}
+
 watch(selectedEventId, loadChampions)
 
 onMounted(async () => {
@@ -229,6 +283,28 @@ onMounted(async () => {
             </span>
           </div>
           <span v-else class="group-empty">尚未录入冠军</span>
+
+          <!-- 组别冠军海报 -->
+          <div class="champ-poster">
+            <el-image
+              v-if="imageMap[g.id]"
+              :src="imageMap[g.id]"
+              :preview-src-list="[imageMap[g.id]]"
+              fit="cover"
+              class="poster-preview"
+              preview-teleported
+            />
+            <label class="img-upload">
+              <input type="file" accept="image/*" @change="(e: any) => onPickChampionImage(e.target.files?.[0], g.id)" />
+              {{ imageMap[g.id] ? '更换海报' : '上传海报' }}
+            </label>
+            <el-button v-if="imageMap[g.id]" text type="danger" size="small" @click="removeChampionImage(g.id)">
+              移除
+            </el-button>
+            <el-button type="primary" size="small" :loading="saving" @click="saveChampionImageBtn(g.id)">
+              保存海报
+            </el-button>
+          </div>
         </el-card>
 
         <el-card class="group-card banner-card" shadow="never">
@@ -334,6 +410,24 @@ onMounted(async () => {
 .group-empty {
   font-size: 13px;
   color: var(--cs2-text-muted);
+}
+
+.champ-poster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--cs2-border);
+}
+
+.poster-preview {
+  width: 160px;
+  height: 60px;
+  object-fit: cover;
+  border: 1px solid var(--cs2-border);
+  border-radius: 4px;
 }
 
 .empty {

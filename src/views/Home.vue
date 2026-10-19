@@ -41,8 +41,12 @@ const config = ref<SiteConfig>({ ...DEFAULT_SITE_CONFIG })
 const weekMatches = ref<Match[]>([])
 const weekLabel = ref('')
 
-/** 冠军展播轮播项：当前赛事 banner + 最近三届冠军（每届展示各组别冠军） */
-const carousel = ref<Array<{ kind: 'banner' | 'champion'; event: EventItem; champions: EventChampion[] }>>([])
+type CarouselItem =
+  | { kind: 'banner'; event: EventItem }
+  | { kind: 'champion'; event: EventItem; champion: EventChampion }
+
+/** 冠军展播轮播项：当前赛事 banner + 历届各组别冠军海报（有图才展示） */
+const carousel = ref<CarouselItem[]>([])
 
 /** hero 大标题拆分：首个单词正常色，其余部分高亮（如 "HVV" + "MAJOR 11"） */
 const heroTitleParts = computed(() => config.value.brand_title.split(' ').filter(Boolean))
@@ -105,15 +109,17 @@ onMounted(async () => {
   weekLabel.value = `${start.slice(5).replace('-', '.')} - ${end.slice(5).replace('-', '.')}`
 })
 
-/** 组装冠军轮播：当前赛事 banner（有图时）+ 最近三届已结束赛事（每届加载各组别冠军） */
+/** 组装冠军轮播：当前赛事 banner（有图时）+ 历届各组别冠军海报（有图才展示，独立成片） */
 async function buildCarousel(evs: EventItem[]) {
-  const items: Array<{ kind: 'banner' | 'champion'; event: EventItem; champions: EventChampion[] }> = []
+  const items: CarouselItem[] = []
   const current = evs.find((e) => e.status !== 'ended')
-  if (current?.banner_url) items.push({ kind: 'banner', event: current, champions: [] })
-  const ended = evs.filter((e) => e.status === 'ended').slice(0, 3)
+  if (current?.banner_url) items.push({ kind: 'banner', event: current })
+  const ended = evs.filter((e) => e.status === 'ended')
   for (const e of ended) {
     const champions = await listEventChampions(e.id)
-    if (champions.length) items.push({ kind: 'champion', event: e, champions })
+    for (const c of champions) {
+      if (c.image) items.push({ kind: 'champion', event: e, champion: c })
+    }
   }
   carousel.value = items
 }
@@ -189,29 +195,20 @@ async function buildCarousel(evs: EventItem[]) {
               <div class="slide-sub">{{ item.event.description }}</div>
             </div>
           </div>
-          <!-- 历届冠军 -->
+          <!-- 历届组别冠军海报 -->
           <div v-else class="slide champ-slide" @click="router.push({ name: 'events' })">
-            <div class="champ-card">
-              <div class="champ-side">
-                <div class="champ-overline">CHAMPIONS · 第 {{ item.event.edition }} 届</div>
-                <div class="champ-event">{{ item.event.name }}</div>
-                <div class="champ-list">
-                  <div v-for="c in item.champions" :key="c.group_id" class="champ-row-item">
-                    <span class="champ-group">{{ c.group_name }}</span>
-                    <span class="champ-crown">🏆</span>
-                    <span class="champ-team-name">{{ c.team_name }}</span>
-                    <el-tag v-if="c.team_tag" size="small" effect="plain" class="champ-tag">
-                      {{ c.team_tag }}
-                    </el-tag>
-                  </div>
-                </div>
-              </div>
-              <img
-                v-if="item.event.champion_image"
-                :src="item.event.champion_image ?? undefined"
-                class="champ-img"
-                :alt="item.event.name"
-              />
+            <img
+              :src="item.champion.image ?? undefined"
+              :alt="item.champion.team_name ?? item.event.name"
+              class="champ-poster-img"
+            />
+            <div class="champ-poster-mask">
+              <div class="champ-overline">CHAMPION · 第 {{ item.event.edition }} 届</div>
+              <div class="champ-poster-group">{{ item.champion.group_name }}</div>
+              <div class="champ-poster-team">🏆 {{ item.champion.team_name }}</div>
+              <el-tag v-if="item.champion.team_tag" size="small" effect="plain" class="champ-tag">
+                {{ item.champion.team_tag }}
+              </el-tag>
             </div>
           </div>
         </el-carousel-item>
@@ -701,23 +698,27 @@ async function buildCarousel(evs: EventItem[]) {
   -webkit-box-orient: vertical;
 }
 
-/* 历届冠军卡片 */
+/* 历届组别冠军海报 */
 .champ-slide {
+  position: relative;
   background: linear-gradient(120deg, var(--cs2-panel-2), var(--cs2-panel));
 }
 
-.champ-card {
+.champ-poster-img {
+  width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 36px;
-  gap: 24px;
+  object-fit: cover;
+  display: block;
 }
 
-.champ-side {
-  flex: 1;
-  min-width: 0;
+.champ-poster-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 36px;
+  background: linear-gradient(90deg, rgba(10, 10, 14, 0.86) 8%, rgba(10, 10, 14, 0.4) 55%, transparent);
 }
 
 .champ-overline {
@@ -725,65 +726,29 @@ async function buildCarousel(evs: EventItem[]) {
   font-weight: 700;
   letter-spacing: 3px;
   color: var(--cs2-accent);
-  opacity: 0.8;
+  opacity: 0.9;
+  margin-bottom: 8px;
+}
+
+.champ-poster-group {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.72);
   margin-bottom: 6px;
 }
 
-.champ-event {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--cs2-text);
-  margin-bottom: 12px;
-}
-
-.champ-team {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.champ-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.champ-row-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.champ-group {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--cs2-text-muted);
-  min-width: 52px;
-}
-
-.champ-crown {
-  font-size: 18px;
-}
-
-.champ-team-name {
-  font-size: 24px;
+.champ-poster-team {
+  font-size: 30px;
   font-weight: 800;
   letter-spacing: 1px;
   color: var(--cs2-accent);
-  text-shadow: 0 0 22px rgba(255, 176, 32, 0.3);
+  text-shadow: 0 0 22px rgba(255, 176, 32, 0.4);
 }
 
 .champ-tag {
-  margin-left: 4px;
-}
-
-.champ-img {
-  height: 100%;
-  max-width: 40%;
-  object-fit: contain;
-  border-radius: 4px;
+  margin-top: 8px;
+  align-self: flex-start;
 }
 
 @media (max-width: 768px) {
@@ -791,20 +756,12 @@ async function buildCarousel(evs: EventItem[]) {
     padding: 14px 12px;
   }
 
-  .champ-card {
-    padding: 16px 18px;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 12px;
+  .champ-poster-mask {
+    padding: 16px 20px;
   }
 
-  .champ-img {
-    display: none;
-  }
-
-  .champ-team-name {
-    font-size: 24px;
+  .champ-poster-team {
+    font-size: 22px;
   }
 
   .slide-title {
