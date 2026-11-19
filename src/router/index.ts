@@ -66,7 +66,8 @@ function withTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T | undefined
 // 路由守卫：进入 /admin 前校验管理员角色；未登录/游客只能浏览公开页面；未过审账号仅开放白名单页面
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
-  if (!auth.isLoggedIn) await withTimeout(auth.refresh(), 3000)
+  // 登录态只在首次进入时初始化；显式登录、登出和切回前台仍会按需调用 refresh
+  if (!auth.initialized) await withTimeout(auth.refresh(), 3000)
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: 'home' }
   }

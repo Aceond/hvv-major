@@ -115,10 +115,13 @@ async function buildCarousel(evs: EventItem[]) {
   const current = evs.find((e) => e.status !== 'ended')
   if (current?.banner_url) items.push({ kind: 'banner', event: current })
   const ended = evs.filter((e) => e.status === 'ended')
-  for (const e of ended) {
-    const champions = await listEventChampions(e.id)
+  // 各届冠军数据并行加载，同时保持赛事原有顺序，避免慢 API 逐届串行阻塞首屏
+  const championGroups = await Promise.all(
+    ended.map(async (event) => ({ event, champions: await listEventChampions(event.id) })),
+  )
+  for (const { event, champions } of championGroups) {
     for (const c of champions) {
-      if (c.image) items.push({ kind: 'champion', event: e, champion: c })
+      if (c.image) items.push({ kind: 'champion', event, champion: c })
     }
   }
   carousel.value = items

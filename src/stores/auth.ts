@@ -17,6 +17,8 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const profile = ref<Profile | null>(null)
   const loading = ref(false)
+  // 标记是否已执行过首次登录态初始化，避免未登录用户每次路由切换都重复请求
+  const initialized = ref(false)
   // 账号人工审核状态（pending/approved/rejected，读 profiles.account_status）
   const accountStatus = ref<ApplicationStatus | null>(null)
   // 账号注册审核开关（读站点设置 site_config.require_account_review）：关时新账号注册即用，不拦截
@@ -66,6 +68,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** 拉取当前登录用户及其资料（演示模式下跳过） */
   async function refresh() {
+    // 同步标记，保证首个 await 之前的后续导航不会重复发起初始化
+    initialized.value = true
     if (!isSupabaseConfigured || !supabase) {
       await loadRequireAccountReview()
       return
@@ -156,6 +160,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     profile,
     loading,
+    initialized,
     accountStatus,
     requireAccountReview,
     isLoggedIn,

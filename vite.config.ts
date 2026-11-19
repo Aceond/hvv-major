@@ -11,6 +11,17 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vue-vendor': ['vue', 'vue-router', 'pinia'],
+          'supabase-vendor': ['@supabase/supabase-js'],
+          'element-plus': ['element-plus'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     open: true,
