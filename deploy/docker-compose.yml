@@ -1,6 +1,6 @@
 # ============================================================
 # HVV Major 自托管后端（路线 B：微缩版 Supabase）
-# 5 个服务：postgres + gotrue + postgrest + realtime + kong
+# 6 个服务：postgres + gotrue + postgrest + realtime + kong + caddy
 # 内存合计约 1~1.5GB，适配 3.7GB 服务器
 # ============================================================
 services:
@@ -123,8 +123,25 @@ services:
       - postgrest
       - realtime
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: hvv-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - kong
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
 
 networks:
   default:

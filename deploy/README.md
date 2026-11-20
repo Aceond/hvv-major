@@ -6,8 +6,9 @@
 
 | 文件 | 作用 |
 |---|---|
-| `docker-compose.yml` | 5 个服务：postgres + gotrue + postgrest + realtime + kong |
+| `docker-compose.yml` | 6 个服务：postgres + gotrue + postgrest + realtime + kong + caddy |
 | `kong.yml` | 路由聚合（前端零改动） |
+| `Caddyfile` | `api.hwmajor.club` 的 HTTPS 证书与反向代理 |
 | `.env.example` | 环境变量模板，复制为 `.env` 填随机值 |
 | `init.sql` | 建角色 + auth schema + auth.users 表 |
 | `dump-from-supabase.sh` | **从 Supabase 云导出数据**（密码已填） |

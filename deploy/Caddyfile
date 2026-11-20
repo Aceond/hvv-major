@@ -1,0 +1,22 @@
+{
+	# 证书签发期间 Tunnel 仍通过 HTTP 入口访问，暂时关闭自动跳转。
+	# DNS 改为源站直连后可移除此项，恢复 HTTP -> HTTPS 跳转。
+	auto_https disable_redirects
+}
+
+(api_upstream) {
+	encode zstd gzip
+	reverse_proxy kong:8000 {
+		# Realtime/WebSocket 与流式响应不做缓冲。
+		flush_interval -1
+	}
+}
+
+# 现有 Tunnel 与 ACME HTTP-01 共用的临时入口。
+http://api.hwmajor.club {
+	import api_upstream
+}
+
+api.hwmajor.club {
+	import api_upstream
+}
