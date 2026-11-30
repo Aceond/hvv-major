@@ -112,17 +112,21 @@ export async function submitPlayerApplication(
   return (data as unknown as PlayerApplication) ?? null
 }
 
-/** 查询当前登录用户的注册申请（最新一条） */
-export async function listMyPlayerApplication(): Promise<PlayerApplication | null> {
+/** 查询当前登录用户在指定赛事的注册申请（最新一条）；不传 eventId 时返回全局最新一条 */
+export async function listMyPlayerApplication(eventId?: string): Promise<PlayerApplication | null> {
   if (!isSupabaseConfigured || !supabase) {
-    return [...demoApplications].reverse().find((a) => a.profile_id === 'demo-player') ?? null
+    return [...demoApplications].reverse().find(
+      (a) => a.profile_id === 'demo-player' && (!eventId || a.event_id === eventId),
+    ) ?? null
   }
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
-  const { data } = await supabase
+  let query = supabase
     .from('player_applications')
     .select('*')
     .eq('profile_id', user.id)
+  if (eventId) query = query.eq('event_id', eventId)
+  const { data } = await query
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()

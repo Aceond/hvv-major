@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type UploadFile, type UploadUserFile } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import type { ApplicationStatus, EmploymentStatus, EventItem } from '@/api/types'
+import type { ApplicationStatus, EmploymentStatus, EventItem, PlayerApplication } from '@/api/types'
 import { CS2_RANKS } from '@/api/types'
 import { listSignupEvents } from '@/api/event'
 import { listMyPlayerApplication, submitPlayerApplication } from '@/api/registration'
@@ -191,25 +191,52 @@ async function submit() {
   }
 }
 
+/** 把报名记录回显到表单与状态 */
+function applyApp(app: PlayerApplication | null) {
+  if (!app) {
+    status.value = null
+    return
+  }
+  status.value = app.status
+  form.eventId = app.event_id ?? form.eventId
+  form.pwUsername = app.pw_username
+  form.steamId = app.steam_id ?? ''
+  form.displayName = app.display_name ?? ''
+  form.highestRank = app.highest_rank ?? ''
+  form.highestRating = app.highest_rating ?? null
+  form.employmentStatus = app.employment_status ?? 'employed'
+  form.location = app.location ?? ''
+  form.employeeNo = app.employee_no ?? ''
+}
+
+/** 按赛事重新加载「我的报名状态」（不传 eventId 时按当前选中赛事） */
+async function loadMyApp(eventId?: string) {
+  if (!auth.isLoggedIn) return
+  const app = await listMyPlayerApplication(eventId ?? (form.eventId || undefined))
+  applyApp(app)
+}
+
+/** 切换报名赛事：重置赛事相关字段与状态，再按新赛事加载报名记录 */
+function onEventChange(eventId: string) {
+  form.eventId = eventId
+  status.value = null
+  form.steamId = ''
+  form.highestRank = ''
+  form.highestRating = null
+  form.location = ''
+  form.employeeNo = ''
+  screenshots.value = []
+  fileList.value = []
+  loadMyApp(eventId)
+}
+
 onMounted(async () => {
   events.value = await listSignupEvents()
   eventsLoaded.value = true
   form.eventId = events.value[0]?.id ?? ''
   form.pwUsername = auth.profile?.pw_username ?? ''
   form.displayName = auth.profile?.nickname ?? ''
-  const app = await listMyPlayerApplication()
-  if (app) {
-    status.value = app.status
-    form.eventId = app.event_id ?? form.eventId
-    form.pwUsername = app.pw_username
-    form.steamId = app.steam_id ?? ''
-    form.displayName = app.display_name ?? ''
-    form.highestRank = app.highest_rank ?? ''
-    form.highestRating = app.highest_rating ?? null
-    form.employmentStatus = app.employment_status ?? 'employed'
-    form.location = app.location ?? ''
-    form.employeeNo = app.employee_no ?? ''
-  }
+  await loadMyApp(form.eventId)
 })
 </script>
 
@@ -276,6 +303,7 @@ onMounted(async () => {
             placeholder="选择本次报名的赛事"
             style="width: 100%"
             :disabled="events.length === 0"
+            @change="onEventChange"
           >
             <el-option
               v-for="e in events"
