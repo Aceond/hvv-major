@@ -40,6 +40,7 @@ const router = createRouter({
         { path: 'teams', name: 'admin-teams', component: () => import('@/views/admin/Teams.vue') },
         { path: 'matches', name: 'admin-matches', component: () => import('@/views/admin/Matches.vue') },
         { path: 'stats', name: 'admin-stats', component: () => import('@/views/admin/Stats.vue') },
+        { path: 'huawei-ranking', name: 'admin-huawei-ranking', component: () => import('@/views/admin/HuaweiRanking.vue') },
         { path: 'bets', name: 'admin-bets', component: () => import('@/views/admin/Bets.vue') },
         { path: 'settings', name: 'admin-settings', component: () => import('@/views/admin/Settings.vue') },
       ],

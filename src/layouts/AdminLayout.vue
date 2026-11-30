@@ -49,6 +49,9 @@ async function signOut() {
         <el-menu-item index="/admin/stats">
           <span class="menu-label">数据录入</span>
         </el-menu-item>
+        <el-menu-item index="/admin/huawei-ranking">
+          <span class="menu-label">华为分排行</span>
+        </el-menu-item>
         <el-menu-item index="/admin/bets">
           <span class="menu-label">竞猜管理</span>
         </el-menu-item>
