@@ -115,6 +115,14 @@ alter table public.player_applications add column if not exists employee_no text
 alter table public.player_applications add column if not exists highest_rank text;
 -- 最高段位时的最高 Rating（选手注册自选、管理员审核时确认）
 alter table public.player_applications add column if not exists highest_rating numeric;
+-- 本赛季战绩（强制填写，用于计算华为分）
+alter table public.player_applications add column if not exists ladder_score numeric;   -- 本赛季天梯分（完美天梯分）
+alter table public.player_applications add column if not exists season_rating numeric;  -- 本赛季 rating
+alter table public.player_applications add column if not exists season_we numeric;      -- 本赛季 WE
+alter table public.player_applications add column if not exists season_adr numeric;     -- 本赛季 ADR
+alter table public.player_applications add column if not exists season_matches integer; -- 本赛季场次
+alter table public.player_applications add column if not exists season_winrate numeric; -- 本赛季胜率（百分数 0~100）
+alter table public.player_applications add column if not exists huawei_score numeric;   -- 华为分（提交时按公式计算）
 
 -- ============================================================
 -- 2. 组别（传奇组 / 大师组 / 挑战组，三个组别相互独立）
@@ -912,7 +920,14 @@ create or replace function public.submit_player_application(
   p_screenshots jsonb,
   p_employment_status text,
   p_location text,
-  p_employee_no text
+  p_employee_no text,
+  p_ladder_score numeric,
+  p_season_rating numeric,
+  p_season_we numeric,
+  p_season_adr numeric,
+  p_season_matches integer,
+  p_season_winrate numeric,
+  p_huawei_score numeric
 )
 returns public.player_applications
 language plpgsql security definer set search_path = public
@@ -974,10 +989,12 @@ begin
     -- 该选手从未在该赛事提交过：直接新增
     insert into public.player_applications (
       profile_id, event_id, pw_username, steam_id, display_name,
-      highest_rank, highest_rating, screenshots, employment_status, location, employee_no, status
+      highest_rank, highest_rating, screenshots, employment_status, location, employee_no, status,
+      ladder_score, season_rating, season_we, season_adr, season_matches, season_winrate, huawei_score
     ) values (
       uid, p_event_id, v_pw, nullif(v_steam, ''), v_display,
-      nullif(v_rank, ''), v_rating, v_screens, p_employment_status, v_loc, v_no, 'pending'
+      nullif(v_rank, ''), v_rating, v_screens, p_employment_status, v_loc, v_no, 'pending',
+      p_ladder_score, p_season_rating, p_season_we, p_season_adr, p_season_matches, p_season_winrate, p_huawei_score
     )
     returning * into v_result;
     return v_result;
@@ -1027,6 +1044,13 @@ begin
       employment_status = p_employment_status,
       location = v_loc,
       employee_no = v_no,
+      ladder_score = p_ladder_score,
+      season_rating = p_season_rating,
+      season_we = p_season_we,
+      season_adr = p_season_adr,
+      season_matches = p_season_matches,
+      season_winrate = p_season_winrate,
+      huawei_score = p_huawei_score,
       status = case when v_auto_pass then 'approved' else 'pending' end,
       review_note = case when v_auto_pass then null else v_existing.review_note end,
       reviewed_at = case when v_auto_pass then now() else v_existing.reviewed_at end
@@ -1064,7 +1088,7 @@ begin
 end;
 $$;
 
-grant execute on function public.submit_player_application(uuid, text, text, text, text, numeric, jsonb, text, text, text) to authenticated;
+grant execute on function public.submit_player_application(uuid, text, text, text, text, numeric, jsonb, text, text, text, numeric, numeric, numeric, numeric, integer, numeric, numeric) to authenticated;
 
 -- 登录用：根据用户名或邮箱解析出登录邮箱（security definer 以 postgres 身份读 auth.users，
 -- 供「用户名登录」把用户名映射回邮箱；含 @ 直接视为邮箱返回原值）

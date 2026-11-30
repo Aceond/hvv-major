@@ -100,6 +100,13 @@ export interface PlayerApplication {
   employee_no: string | null // 工号（在职时必填）
   highest_rank?: string | null // 近 3 赛季最高段位（管理员审核时选择）
   highest_rating?: number | null // 最高段位时的最高 Rating（选手注册自选、管理员审核时确认）
+  ladder_score?: number | null // 本赛季天梯分（完美天梯分）
+  season_rating?: number | null // 本赛季 rating
+  season_we?: number | null // 本赛季 WE
+  season_adr?: number | null // 本赛季 ADR
+  season_matches?: number | null // 本赛季场次
+  season_winrate?: number | null // 本赛季胜率（百分数 0~100）
+  huawei_score?: number | null // 华为分（提交时按公式计算）
   status: ApplicationStatus
   review_note: string | null
   created_at: string

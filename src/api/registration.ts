@@ -21,6 +21,31 @@ export function isValidSteamId(v: string): boolean {
   return /^\d{17}$/.test(v.trim())
 }
 
+/** 本赛季战绩数据（强制填写，用于计算华为分） */
+export interface SeasonStats {
+  ladderScore: number // 本赛季天梯分（完美天梯分）
+  rating: number // 本赛季 rating
+  we: number // 本赛季 WE
+  adr: number // 本赛季 ADR
+  matches: number // 本赛季场次
+  winrate: number // 本赛季胜率（百分数 0~100）
+}
+
+/**
+ * 华为分计算公式：
+ * 天梯分*(天梯分+10000)/10000*((WE+10)/20)*SQRT(rating)*((adr+100)/200)*(1-(3/场次/2))
+ * 结果保留两位小数。
+ */
+export function calcHuaweiScore(s: SeasonStats): number {
+  const score =
+    (s.ladderScore * (s.ladderScore + 10000)) / 10000 *
+    ((s.we + 10) / 20) *
+    Math.sqrt(s.rating) *
+    ((s.adr + 100) / 200) *
+    (1 - 3 / s.matches / 2)
+  return Math.round(score * 100) / 100
+}
+
 /** 个人选手注册申请：选择报名赛事，填写选手姓名与完美 ID，自选近 3 赛季最高段位与最高 Rating（可选），选择在职状态（在职需填驻地和工号），上传最近 3-5 个赛季的截图，提交后由管理员审核 */
 export async function submitPlayerApplication(
   pwUsername: string,
@@ -35,6 +60,7 @@ export async function submitPlayerApplication(
   rank?: string,
   highestRating?: number | null,
   steamId?: string | null,
+  season?: SeasonStats,
 ): Promise<PlayerApplication | null> {
   if (!pwUsername.trim()) {
     throw new Error('请填写完美 ID')
@@ -57,6 +83,7 @@ export async function submitPlayerApplication(
   }
   const rankVal = rank?.trim() || null
   const ratingVal = highestRating == null || Number.isNaN(highestRating) ? null : Number(highestRating)
+  const huaweiScore = season ? calcHuaweiScore(season) : null
   if (!isSupabaseConfigured || !supabase) {
     const me = mockPlayers.find((p) => p.id === 'demo-player')
     const app: PlayerApplication = {
@@ -73,6 +100,13 @@ export async function submitPlayerApplication(
       employment_status: employment.status,
       location: employment.status === 'employed' ? employment.location?.trim() ?? null : null,
       employee_no: employment.status === 'employed' ? employment.employeeNo?.trim() ?? null : null,
+      ladder_score: season?.ladderScore ?? null,
+      season_rating: season?.rating ?? null,
+      season_we: season?.we ?? null,
+      season_adr: season?.adr ?? null,
+      season_matches: season?.matches ?? null,
+      season_winrate: season?.winrate ?? null,
+      huawei_score: huaweiScore,
       status: 'pending',
       review_note: null,
       created_at: new Date().toISOString(),
@@ -104,6 +138,13 @@ export async function submitPlayerApplication(
     p_employment_status: employment.status,
     p_location: employment.status === 'employed' ? employment.location?.trim() ?? null : null,
     p_employee_no: employment.status === 'employed' ? employment.employeeNo?.trim() ?? null : null,
+    p_ladder_score: season?.ladderScore ?? null,
+    p_season_rating: season?.rating ?? null,
+    p_season_we: season?.we ?? null,
+    p_season_adr: season?.adr ?? null,
+    p_season_matches: season?.matches ?? null,
+    p_season_winrate: season?.winrate ?? null,
+    p_huawei_score: huaweiScore,
   })
   if (rpcErr) {
     // 透出真实原因（多为表缺列/RLS/权限/函数未部署），便于定位与修复

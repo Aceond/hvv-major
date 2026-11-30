@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type UploadFile, type UploadUserFile } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { ApplicationStatus, EmploymentStatus, EventItem, PlayerApplication } from '@/api/types'
 import { CS2_RANKS } from '@/api/types'
 import { listSignupEvents } from '@/api/event'
-import { listMyPlayerApplication, submitPlayerApplication } from '@/api/registration'
+import { calcHuaweiScore, listMyPlayerApplication, submitPlayerApplication } from '@/api/registration'
 
 const auth = useAuthStore()
 const saving = ref(false)
@@ -24,6 +24,37 @@ const form = reactive({
   employmentStatus: 'employed' as EmploymentStatus,
   location: '',
   employeeNo: '',
+  ladderScore: null as number | null,
+  seasonRating: null as number | null,
+  seasonWe: null as number | null,
+  seasonAdr: null as number | null,
+  seasonMatches: null as number | null,
+  seasonWinrate: null as number | null,
+})
+
+/** 本赛季战绩是否已填全（用于实时计算华为分） */
+const seasonComplete = computed(() => {
+  return (
+    form.ladderScore != null &&
+    form.seasonRating != null &&
+    form.seasonWe != null &&
+    form.seasonAdr != null &&
+    form.seasonMatches != null &&
+    form.seasonWinrate != null
+  )
+})
+
+/** 实时华为分（六项都填了才计算，否则显示占位） */
+const huaweiScore = computed(() => {
+  if (!seasonComplete.value) return null
+  return calcHuaweiScore({
+    ladderScore: form.ladderScore!,
+    rating: form.seasonRating!,
+    we: form.seasonWe!,
+    adr: form.seasonAdr!,
+    matches: form.seasonMatches!,
+    winrate: form.seasonWinrate!,
+  })
 })
 
 const fileList = ref<UploadUserFile[]>([])
@@ -157,6 +188,31 @@ async function submit() {
     ElMessage.warning('在职状态请填写工号')
     return
   }
+  // 本赛季战绩（强制填写，用于计算华为分）
+  if (form.ladderScore == null || form.ladderScore <= 0) {
+    ElMessage.warning('请填写本赛季天梯分')
+    return
+  }
+  if (form.seasonRating == null || form.seasonRating <= 0) {
+    ElMessage.warning('请填写本赛季 rating')
+    return
+  }
+  if (form.seasonWe == null || form.seasonWe < 0) {
+    ElMessage.warning('请填写本赛季 WE')
+    return
+  }
+  if (form.seasonAdr == null || form.seasonAdr < 0) {
+    ElMessage.warning('请填写本赛季 ADR')
+    return
+  }
+  if (form.seasonMatches == null || form.seasonMatches < 2) {
+    ElMessage.warning('请填写本赛季场次（至少 2 场）')
+    return
+  }
+  if (form.seasonWinrate == null || form.seasonWinrate < 0 || form.seasonWinrate > 100) {
+    ElMessage.warning('请填写本赛季胜率（0~100）')
+    return
+  }
   // 赛季截图为选传：数量不限，没传或上传失败都不拦截，后台审核时可联系选手补充
   saving.value = true
   try {
@@ -173,6 +229,14 @@ async function submit() {
       form.highestRank,
       form.highestRating,
       form.steamId,
+      {
+        ladderScore: form.ladderScore!,
+        rating: form.seasonRating!,
+        we: form.seasonWe!,
+        adr: form.seasonAdr!,
+        matches: form.seasonMatches!,
+        winrate: form.seasonWinrate!,
+      },
     )
     if (!app) {
       ElMessage.error('提交失败，请稍后重试')
@@ -207,6 +271,12 @@ function applyApp(app: PlayerApplication | null) {
   form.employmentStatus = app.employment_status ?? 'employed'
   form.location = app.location ?? ''
   form.employeeNo = app.employee_no ?? ''
+  form.ladderScore = app.ladder_score ?? null
+  form.seasonRating = app.season_rating ?? null
+  form.seasonWe = app.season_we ?? null
+  form.seasonAdr = app.season_adr ?? null
+  form.seasonMatches = app.season_matches ?? null
+  form.seasonWinrate = app.season_winrate ?? null
 }
 
 /** 按赛事重新加载「我的报名状态」（不传 eventId 时按当前选中赛事） */
@@ -225,6 +295,12 @@ function onEventChange(eventId: string) {
   form.highestRating = null
   form.location = ''
   form.employeeNo = ''
+  form.ladderScore = null
+  form.seasonRating = null
+  form.seasonWe = null
+  form.seasonAdr = null
+  form.seasonMatches = null
+  form.seasonWinrate = null
   screenshots.value = []
   fileList.value = []
   loadMyApp(eventId)
@@ -374,6 +450,79 @@ onMounted(async () => {
           />
           <div class="form-tip">填写达到最高段位时战绩中的最高 Rating（如 1.85），选填，供管理员审核参考</div>
         </el-form-item>
+        <el-form-item label="本赛季天梯分">
+          <el-input-number
+            v-model="form.ladderScore"
+            :min="0"
+            :step="1"
+            :precision="0"
+            controls-position="right"
+            placeholder="完美平台本赛季天梯分"
+            style="width: 100%"
+          />
+          <div class="form-tip">完美对战平台本赛季天梯分（必填，用于计算华为分）</div>
+        </el-form-item>
+        <el-form-item label="本赛季 Rating">
+          <el-input-number
+            v-model="form.seasonRating"
+            :min="0"
+            :step="0.01"
+            :precision="2"
+            controls-position="right"
+            placeholder="本赛季 rating"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="本赛季 WE">
+          <el-input-number
+            v-model="form.seasonWe"
+            :min="0"
+            :step="0.1"
+            :precision="2"
+            controls-position="right"
+            placeholder="本赛季 WE"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="本赛季 ADR">
+          <el-input-number
+            v-model="form.seasonAdr"
+            :min="0"
+            :step="0.1"
+            :precision="1"
+            controls-position="right"
+            placeholder="本赛季 ADR"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="本赛季场次">
+          <el-input-number
+            v-model="form.seasonMatches"
+            :min="0"
+            :step="1"
+            :precision="0"
+            controls-position="right"
+            placeholder="本赛季场次"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="本赛季胜率">
+          <el-input-number
+            v-model="form.seasonWinrate"
+            :min="0"
+            :max="100"
+            :step="0.1"
+            :precision="1"
+            controls-position="right"
+            placeholder="本赛季胜率（0~100）"
+            style="width: 100%"
+          />
+          <div class="form-tip">胜率以百分数填写，如 55.3 表示 55.3%</div>
+        </el-form-item>
+        <el-form-item v-if="huaweiScore != null" label="华为分">
+          <div class="huawei-score">{{ huaweiScore }}</div>
+          <div class="form-tip">根据本赛季战绩自动计算，提交后随报名一并保存</div>
+        </el-form-item>
         <el-form-item label="赛季截图">
           <div class="upload-wrap">
             <el-upload
@@ -434,6 +583,12 @@ onMounted(async () => {
   font-size: 12px;
   color: var(--cs2-text-muted);
   line-height: 1.5;
+}
+
+.huawei-score {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cs2-primary, #d81e06);
 }
 
 .upload-wrap {
