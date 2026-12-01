@@ -58,6 +58,41 @@ alter table public.profiles add column if not exists highest_rating numeric;
 -- Steam64 位 ID（个人选手注册时填写，审核通过后回填；后台可手动修改）
 alter table public.profiles add column if not exists steam_id text;
 
+-- ------------------------------------------------------------
+-- 1.1 auth.users.role 兜底
+--     supabase/gotrue:latest 建用户时会显式写入空字符串 role，覆盖列默认值
+--     'authenticated'，导致 JWT 的 role claim 为 ""，PostgREST 报
+--     `role "" does not exist` → 前端所有数据请求 401（看不到赛事、报不了名）。
+--     在 INSERT/UPDATE 前强制补齐，迁移进来的历史账号也要 UPDATE 补一次。
+-- ------------------------------------------------------------
+create or replace function auth.fill_user_role()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.role is null or new.role = '' then
+    new.role := 'authenticated';
+  end if;
+  if new.aud is null or new.aud = '' then
+    new.aud := 'authenticated';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_fill_user_role on auth.users;
+create trigger trg_fill_user_role
+  before insert on auth.users
+  for each row execute function auth.fill_user_role();
+
+drop trigger if exists trg_fill_user_role_upd on auth.users;
+create trigger trg_fill_user_role_upd
+  before update on auth.users
+  for each row execute function auth.fill_user_role();
+
+-- 存量修补：迁移来的账号可能 role 为空，补成 authenticated
+update auth.users set role = 'authenticated' where role is null or role = '';
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
