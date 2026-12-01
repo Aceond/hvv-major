@@ -8,13 +8,15 @@ import { updatePassword } from '@/api/auth'
 import type { EventItem, Match, PlayerApplication, Team, TeamMember } from '@/api/types'
 import { MATCH_STATUS_LABEL } from '@/api/types'
 import { listEvents } from '@/api/event'
-import { listMembers, listMyPlayerApplication, listMyTeams } from '@/api/registration'
+import { listMembers, listMyPlayerApplication, listMyPlayerApplications, listMyTeams } from '@/api/registration'
 import { listMyMatches } from '@/api/match'
 import PlayerRadar from '@/components/PlayerRadar.vue'
 
 const auth = useAuthStore()
 
 const application = ref<PlayerApplication | null>(null)
+// 本人在各赛季（赛事）的报名档案，按赛季分类展示
+const myApplications = ref<PlayerApplication[]>([])
 const teams = ref<Team[]>([])
 const rosters = ref<Record<string, TeamMember[]>>({})
 const myMatches = ref<Match[]>([])
@@ -27,6 +29,19 @@ const pwdSubmitting = ref(false)
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 
 const myTeamIds = computed(() => teams.value.map((t) => t.id))
+
+/** 按赛季（赛事）聚合本人档案：同一赛事多次提交只保留最新一条（源数据已按时间倒序） */
+const seasonRecords = computed(() => {
+  const seen = new Set<string>()
+  const out: PlayerApplication[] = []
+  for (const a of myApplications.value) {
+    const key = a.event_id ?? `unknown-${a.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(a)
+  }
+  return out
+})
 
 const stats = computed(() => {
   let wins = 0
@@ -51,6 +66,12 @@ function eventName(eventId: string | null) {
   return events.value.find((e) => e.id === eventId)?.name ?? '未关联赛事'
 }
 
+/** 华为分保留两位小数；无值显示占位 */
+function fmtScore(v: number | null | undefined): string {
+  if (v == null || Number.isNaN(Number(v))) return '-'
+  return Number(v).toFixed(2)
+}
+
 function myRoleIn(team: Team): '队长' | '队员' {
   return team.captain_id === auth.profile?.id ? '队长' : '队员'
 }
@@ -70,6 +91,7 @@ async function load() {
   try {
     events.value = await listEvents()
     application.value = await listMyPlayerApplication()
+    myApplications.value = await listMyPlayerApplications()
     teams.value = await listMyTeams()
     for (const t of teams.value) {
       rosters.value[t.id] = await listMembers(t.id)
@@ -171,6 +193,10 @@ async function savePassword() {
                   {{ application?.status === 'approved' ? '已通过' : application?.status === 'rejected' ? '已拒绝' : application ? '审核中' : '未提交' }}
                 </el-tag>
               </el-descriptions-item>
+              <el-descriptions-item label="本赛季华为分">
+                <b v-if="application?.huawei_score != null" class="hw-score">{{ fmtScore(application.huawei_score) }}</b>
+                <span v-else class="muted">未计算</span>
+              </el-descriptions-item>
             </el-descriptions>
             <div v-if="isSupabaseConfigured" class="pwd-entry">
               <el-button size="small" @click="pwdDialog = true">修改密码</el-button>
@@ -215,6 +241,68 @@ async function savePassword() {
           </el-card>
         </el-col>
       </el-row>
+
+      <!-- 我的赛季档案：按赛季（赛事）分类展示各赛季战绩与华为分 -->
+      <el-card class="card">
+        <template #header>
+          <div class="card-head">
+            <span class="card-title">我的赛季档案</span>
+            <span class="card-sub">按赛季分类，华为分由各赛季战绩计算</span>
+          </div>
+        </template>
+        <el-empty
+          v-if="seasonRecords.length === 0"
+          description="尚未提交个人选手注册"
+          :image-size="60"
+        />
+        <el-table v-else :data="seasonRecords" stripe size="small" empty-text="暂无赛季记录">
+          <el-table-column label="赛季" min-width="150">
+            <template #default="{ row }">
+              <span class="season-name">{{ eventName(row.event_id) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="段位" width="90">
+            <template #default="{ row }">{{ row.highest_rank || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="天梯分" width="90" align="right">
+            <template #default="{ row }">{{ row.ladder_score ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="Rating" width="85" align="right">
+            <template #default="{ row }">{{ row.season_rating ?? row.highest_rating ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="WE" width="70" align="right">
+            <template #default="{ row }">{{ row.season_we ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="ADR" width="70" align="right">
+            <template #default="{ row }">{{ row.season_adr ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="场次" width="70" align="right">
+            <template #default="{ row }">{{ row.season_matches ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="胜率" width="75" align="right">
+            <template #default="{ row }">
+              {{ row.season_winrate != null ? Number(row.season_winrate).toFixed(1) + '%' : '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="华为分" width="100" align="right">
+            <template #default="{ row }">
+              <b v-if="row.huawei_score != null" class="hw-score">{{ fmtScore(row.huawei_score) }}</b>
+              <span v-else class="muted">-</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="88">
+            <template #default="{ row }">
+              <el-tag
+                size="small"
+                :type="row.status === 'approved' ? 'success' : row.status === 'rejected' ? 'danger' : 'warning'"
+                effect="plain"
+              >
+                {{ row.status === 'approved' ? '已通过' : row.status === 'rejected' ? '已拒绝' : '审核中' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-card>
 
       <!-- 战绩五维图 -->
       <PlayerRadar mode="personal" />
@@ -296,6 +384,32 @@ async function savePassword() {
 .card-title {
   font-weight: 700;
   letter-spacing: 1px;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.card-sub {
+  font-size: 12px;
+  color: var(--cs2-text-muted);
+}
+
+.season-name {
+  font-weight: 600;
+  color: var(--cs2-text);
+}
+
+.hw-score {
+  color: var(--cs2-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--cs2-text-muted);
 }
 
 .profile-head {

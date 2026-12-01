@@ -153,6 +153,21 @@ export async function submitPlayerApplication(
   return (data as unknown as PlayerApplication) ?? null
 }
 
+/** 查询当前登录用户的全部报名申请（个人中心按赛季分类展示用，最新在前） */
+export async function listMyPlayerApplications(): Promise<PlayerApplication[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    return [...demoApplications].filter((a) => a.profile_id === 'demo-player').reverse()
+  }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data } = await supabase
+    .from('player_applications')
+    .select('*')
+    .eq('profile_id', user.id)
+    .order('created_at', { ascending: false })
+  return (data as PlayerApplication[]) ?? []
+}
+
 /** 查询当前登录用户在指定赛事的注册申请（最新一条）；不传 eventId 时返回全局最新一条 */
 export async function listMyPlayerApplication(eventId?: string): Promise<PlayerApplication | null> {
   if (!isSupabaseConfigured || !supabase) {
@@ -247,7 +262,11 @@ export async function reviewPlayerApplication(
     reviewer_id: user.id,
   }
   if (rankVal) reviewPatch.highest_rank = rankVal
-  if (ratingVal != null) reviewPatch.highest_rating = ratingVal
+  if (ratingVal != null) {
+    // 两个 rating 字段语义已合并（最高赛季即本赛季），同步写入避免列表/个人中心显示不一致
+    reviewPatch.highest_rating = ratingVal
+    reviewPatch.season_rating = ratingVal
+  }
   const { error } = await supabase
     .from('player_applications')
     .update(reviewPatch)
@@ -263,6 +282,25 @@ export async function reviewPlayerApplication(
     if (selErr) throw selErr
     const app = data as PlayerApplication | null
     if (app) {
+      // 管理员审核时确认了赛季 Rating，按该赛季战绩重算华为分，保证排行榜与个人中心一致
+      if (
+        ratingVal != null &&
+        app.ladder_score != null &&
+        app.season_we != null &&
+        app.season_adr != null &&
+        app.season_matches != null && app.season_matches >= 2 &&
+        app.season_winrate != null
+      ) {
+        const huawei = calcHuaweiScore({
+          ladderScore: app.ladder_score,
+          rating: ratingVal,
+          we: app.season_we,
+          adr: app.season_adr,
+          matches: app.season_matches,
+          winrate: app.season_winrate,
+        })
+        await supabase.from('player_applications').update({ huawei_score: huawei }).eq('id', id)
+      }
       const { data: prof } = await supabase
         .from('profiles')
         .select('role')

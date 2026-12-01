@@ -20,7 +20,6 @@ const form = reactive({
   steamId: '',
   displayName: '',
   highestRank: '',
-  highestRating: null as number | null,
   employmentStatus: 'employed' as EmploymentStatus,
   location: '',
   employeeNo: '',
@@ -227,7 +226,9 @@ async function submit() {
         employeeNo: form.employmentStatus === 'employed' ? form.employeeNo : null,
       },
       form.highestRank,
-      form.highestRating,
+      // 「最高赛季 Rating」直接取本赛季 Rating —— 报名填的就是本赛季数据，
+      // 最高赛季即本赛季，不再单设输入项（避免同一数字填两遍）
+      form.seasonRating,
       form.steamId,
       {
         ladderScore: form.ladderScore!,
@@ -267,12 +268,12 @@ function applyApp(app: PlayerApplication | null) {
   form.steamId = app.steam_id ?? ''
   form.displayName = app.display_name ?? ''
   form.highestRank = app.highest_rank ?? ''
-  form.highestRating = app.highest_rating ?? null
   form.employmentStatus = app.employment_status ?? 'employed'
   form.location = app.location ?? ''
   form.employeeNo = app.employee_no ?? ''
   form.ladderScore = app.ladder_score ?? null
-  form.seasonRating = app.season_rating ?? null
+  // 老数据可能只有 highest_rating（未拆赛季字段），回退取用避免表单空白
+  form.seasonRating = app.season_rating ?? app.highest_rating ?? null
   form.seasonWe = app.season_we ?? null
   form.seasonAdr = app.season_adr ?? null
   form.seasonMatches = app.season_matches ?? null
@@ -292,7 +293,6 @@ function onEventChange(eventId: string) {
   status.value = null
   form.steamId = ''
   form.highestRank = ''
-  form.highestRating = null
   form.location = ''
   form.employeeNo = ''
   form.ladderScore = null
@@ -426,29 +426,19 @@ onMounted(async () => {
           />
           <div class="form-tip">Steam 个人资料页 URL 中 /profiles/ 后面的 17 位数字</div>
         </el-form-item>
-        <el-form-item label="最高段位">
+        <el-form-item label="本赛季最高段位">
           <el-select
             v-model="form.highestRank"
             clearable
-            placeholder="选择您最近 3 个赛季的最高段位（可选）"
+            placeholder="选择本赛季（即最高赛季）的段位（可选）"
             style="width: 100%"
           >
             <el-option v-for="r in CS2_RANKS" :key="r" :label="r" :value="r" />
           </el-select>
-          <div class="form-tip">自选的段位仅供管理员审核时参考，最终以管理员核验战绩截图后确认的为准</div>
-        </el-form-item>
-        <el-form-item label="最高Rating">
-          <el-input-number
-            v-model="form.highestRating"
-            :min="0"
-            :max="10"
-            :precision="2"
-            :step="0.1"
-            controls-position="right"
-            placeholder="最高段位时的最高 Rating"
-            style="width: 100%"
-          />
-          <div class="form-tip">填写达到最高段位时战绩中的最高 Rating（如 1.85），选填，供管理员审核参考</div>
+          <div class="form-tip">
+            自选的段位仅供管理员审核时参考，最终以管理员核验战绩截图后确认的为准；
+            该赛季的 Rating 取下方的「本赛季 Rating」，无需重复填写
+          </div>
         </el-form-item>
         <el-form-item label="本赛季天梯分">
           <el-input-number
@@ -460,7 +450,10 @@ onMounted(async () => {
             placeholder="完美平台本赛季天梯分"
             style="width: 100%"
           />
-          <div class="form-tip">完美对战平台本赛季天梯分（必填，用于计算华为分）</div>
+          <div class="form-tip">
+            完美对战平台本赛季天梯分（必填，用于计算华为分）。<br />
+            S 段每颗星 +30 分，总分 = 2400 + 30 × 星数（例如 5 颗星填 2550）
+          </div>
         </el-form-item>
         <el-form-item label="本赛季 Rating">
           <el-input-number
@@ -472,6 +465,7 @@ onMounted(async () => {
             placeholder="本赛季 rating"
             style="width: 100%"
           />
+          <div class="form-tip">填写本赛季（即最高赛季）的 Rating，如 1.25；该值同时作为「最高赛季 Rating」存档</div>
         </el-form-item>
         <el-form-item label="本赛季 WE">
           <el-input-number
