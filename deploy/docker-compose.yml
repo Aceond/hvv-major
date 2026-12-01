@@ -44,10 +44,14 @@ services:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"
       GOTRUE_SITE_URL: ${SITE_URL}
-      # 邮件里 verify 链接的 API 地址。⚠ 必须带 /auth/v1 前缀：GoTrue 只在后面接 /verify，
-      # 而 Kong 的路由前缀是 /auth/v1/，少了前缀链接会打到 Kong 的 404。
-      # 不配则用请求 Host（Kong preserve_host=false 会变成 gotrue:9999），链接同样打不开。
+      # 邮件里 verify 链接的 API 地址。⚠ GoTrue 的三个坑：
+      # 1. 只认不带 GOTRUE_ 前缀的 API_EXTERNAL_URL（GOTRUE_API_EXTERNAL_URL 保留作兼容，实际不生效）
+      # 2. 只取它的 scheme+host，path 会被丢弃 → 不要往里写 /auth/v1
+      # 3. verify 路径由 GOTRUE_MAILER_URLPATHS_RECOVERY 决定，走 Kong 必须是 /auth/v1/verify（Kong 路由前缀）
+      # 不配则生成相对路径 /?token=...，邮件客户端解析后 token 丢失，前端报「链接已过期」。
       GOTRUE_API_EXTERNAL_URL: ${API_EXTERNAL_URL}
+      API_EXTERNAL_URL: ${API_EXTERNAL_URL}
+      GOTRUE_MAILER_URLPATHS_RECOVERY: ${MAILER_URLPATHS_RECOVERY}
       GOTRUE_URI_ALLOW_LIST: ${URI_ALLOW_LIST}
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM}
