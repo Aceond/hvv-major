@@ -70,12 +70,8 @@ export interface PlayerApplicationPatch {
   pw_username?: string
   steam_id: string | null
   highest_rank: string | null
-  /** 赛季 Rating（与 highest_rating 语义合并后为主字段） */
+  /** 最高赛季（最高段位那个赛季）的 Rating，仅作审核参考，不参与华为分 */
   highest_rating: number | null
-  /** 显式指定赛季 Rating；不传时回落到 highest_rating */
-  season_rating?: number | null
-  /** 重算后的华为分；传了才写入 */
-  huawei_score?: number | null
   employment_status: string | null
   location: string | null
   employee_no: string | null
@@ -94,8 +90,9 @@ export async function updatePlayerApplication(
     throw new Error('Steam64 位 ID 应为 17 位数字')
   }
   const rank = patch.highest_rank?.trim() || null
-  const ratingRaw = patch.season_rating !== undefined ? patch.season_rating : patch.highest_rating
-  const rating = ratingRaw == null || Number.isNaN(ratingRaw) ? null : ratingRaw
+  const rating = patch.highest_rating == null || Number.isNaN(patch.highest_rating)
+    ? null
+    : patch.highest_rating
   const display = patch.display_name?.trim() || null
   const pw = (patch.pw_username ?? '').trim()
   const emp = patch.employment_status
@@ -116,16 +113,11 @@ export async function updatePlayerApplication(
     pw_username: pw,
     steam_id: steam,
     highest_rank: rank,
-    // 两个 rating 字段语义已合并（最高赛季即本赛季），保持一致避免列表与个人中心显示打架
+    // 只写最高赛季 Rating；算华为分用的 season_rating 是另一个独立值，管理员编辑不碰它
     highest_rating: rating,
-    season_rating: rating,
     employment_status: emp,
     location: loc,
     employee_no: no,
-  }
-  // 管理员改了 rating 时由调用方重算并传入华为分，保证排行榜与个人中心同步
-  if (patch.huawei_score !== undefined) {
-    appPatch.huawei_score = patch.huawei_score
   }
   const { error: appErr } = await supabase
     .from('player_applications')

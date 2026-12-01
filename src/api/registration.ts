@@ -262,11 +262,9 @@ export async function reviewPlayerApplication(
     reviewer_id: user.id,
   }
   if (rankVal) reviewPatch.highest_rank = rankVal
-  if (ratingVal != null) {
-    // 两个 rating 字段语义已合并（最高赛季即本赛季），同步写入避免列表/个人中心显示不一致
-    reviewPatch.highest_rating = ratingVal
-    reviewPatch.season_rating = ratingVal
-  }
+  // 审核确认的是「最高赛季 Rating」，只写 highest_rating；
+  // 算华为分用的 season_rating 是报名时选手自填的独立值，审核不改动
+  if (ratingVal != null) reviewPatch.highest_rating = ratingVal
   const { error } = await supabase
     .from('player_applications')
     .update(reviewPatch)
@@ -282,25 +280,6 @@ export async function reviewPlayerApplication(
     if (selErr) throw selErr
     const app = data as PlayerApplication | null
     if (app) {
-      // 管理员审核时确认了赛季 Rating，按该赛季战绩重算华为分，保证排行榜与个人中心一致
-      if (
-        ratingVal != null &&
-        app.ladder_score != null &&
-        app.season_we != null &&
-        app.season_adr != null &&
-        app.season_matches != null && app.season_matches >= 2 &&
-        app.season_winrate != null
-      ) {
-        const huawei = calcHuaweiScore({
-          ladderScore: app.ladder_score,
-          rating: ratingVal,
-          we: app.season_we,
-          adr: app.season_adr,
-          matches: app.season_matches,
-          winrate: app.season_winrate,
-        })
-        await supabase.from('player_applications').update({ huawei_score: huawei }).eq('id', id)
-      }
       const { data: prof } = await supabase
         .from('profiles')
         .select('role')

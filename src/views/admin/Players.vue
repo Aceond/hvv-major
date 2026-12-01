@@ -11,7 +11,6 @@ import {
   updatePlayerSteamId,
 } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
-import { calcHuaweiScore } from '@/api/registration'
 
 const rows = ref<PlayerApplication[]>([])
 const events = ref<EventItem[]>([])
@@ -43,7 +42,7 @@ const editForm = reactive({
   pw_username: '',
   steam_id: '',
   highest_rank: '',
-  season_rating: null as number | null,
+  highest_rating: null as number | null,
   employment_status: '' as '' | 'employed' | 'unemployed',
   location: '',
   employee_no: '',
@@ -55,8 +54,7 @@ function openEdit(row: PlayerApplication) {
   editForm.pw_username = row.pw_username ?? ''
   editForm.steam_id = row.steam_id ?? ''
   editForm.highest_rank = row.highest_rank ?? ''
-  // 老数据可能只有 highest_rating，回退取用避免编辑框空白
-  editForm.season_rating = row.season_rating ?? row.highest_rating ?? null
+  editForm.highest_rating = row.highest_rating ?? null
   editForm.employment_status = (row.employment_status as '' | 'employed' | 'unemployed') || 'unemployed'
   editForm.location = row.location ?? ''
   editForm.employee_no = row.employee_no ?? ''
@@ -68,35 +66,12 @@ async function saveEdit() {
   if (!row) return
   editSaving.value = true
   try {
-    const rating = editForm.season_rating
-    // 管理员改了 Rating 就按新值重算华为分（其余各项取该报名行已有战绩），
-    // 保证华为分排行榜与个人中心看到的是同一个数
-    let huawei: number | null | undefined
-    const canRecalc =
-      rating != null && rating > 0 &&
-      row.ladder_score != null &&
-      row.season_we != null &&
-      row.season_adr != null &&
-      row.season_matches != null && row.season_matches >= 2 &&
-      row.season_winrate != null
-    if (canRecalc) {
-      huawei = calcHuaweiScore({
-        ladderScore: row.ladder_score!,
-        rating,
-        we: row.season_we!,
-        adr: row.season_adr!,
-        matches: row.season_matches!,
-        winrate: row.season_winrate!,
-      })
-    }
     await updatePlayerApplication(row.id, row.profile_id, {
       display_name: editForm.display_name,
       pw_username: editForm.pw_username,
       steam_id: editForm.steam_id,
       highest_rank: editForm.highest_rank,
-      highest_rating: rating,
-      season_rating: rating,
-      huawei_score: huawei,
+      highest_rating: editForm.highest_rating,
       employment_status: editForm.employment_status,
       location: editForm.location,
       employee_no: editForm.employee_no,
@@ -157,8 +132,8 @@ async function load() {
     )
     ratingDraft.value = Object.fromEntries(
       rows.value
-        .filter((a) => a.status === 'pending' && (a.season_rating ?? a.highest_rating) != null)
-        .map((a) => [a.id, (a.season_rating ?? a.highest_rating) as number]),
+        .filter((a) => a.status === 'pending' && a.highest_rating != null)
+        .map((a) => [a.id, a.highest_rating as number]),
     )
   } finally {
     loading.value = false
@@ -295,7 +270,7 @@ onMounted(load)
           <span v-else class="no-rank">未记录</span>
         </template>
       </el-table-column>
-      <el-table-column label="赛季 Rating" min-width="140">
+      <el-table-column label="最高赛季 Rating" min-width="150">
         <template #default="{ row }">
           <el-input-number
             v-if="row.status === 'pending'"
@@ -306,11 +281,11 @@ onMounted(load)
             :step="0.1"
             size="small"
             controls-position="right"
-            placeholder="赛季 Rating"
+            placeholder="最高赛季 Rating"
             style="width: 120px"
           />
-          <el-tag v-else-if="(row.season_rating ?? row.highest_rating) != null" size="small" type="warning" effect="plain">
-            {{ row.season_rating ?? row.highest_rating }}
+          <el-tag v-else-if="row.highest_rating != null" size="small" type="warning" effect="plain">
+            {{ row.highest_rating }}
           </el-tag>
           <span v-else class="no-rank">未记录</span>
         </template>
@@ -371,18 +346,18 @@ onMounted(load)
             <el-option v-for="r in CS2_RANKS" :key="r" :label="r" :value="r" />
           </el-select>
         </el-form-item>
-        <el-form-item label="赛季 Rating">
+        <el-form-item label="最高赛季 Rating">
           <el-input-number
-            v-model="editForm.season_rating"
+            v-model="editForm.highest_rating"
             :min="0"
             :max="10"
             :precision="2"
             :step="0.1"
             controls-position="right"
-            placeholder="赛季 Rating"
+            placeholder="最高段位那个赛季的 Rating"
             style="width: 100%"
           />
-          <div class="form-tip">修改后会自动按该赛季战绩重算华为分</div>
+          <div class="form-tip">仅作审核参考，不影响华为分（华为分用选手自填的本赛季战绩）</div>
         </el-form-item>
         <el-form-item label="在职状态">
           <el-radio-group v-model="editForm.employment_status">

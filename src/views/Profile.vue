@@ -267,8 +267,11 @@ async function savePassword() {
           <el-table-column label="天梯分" width="90" align="right">
             <template #default="{ row }">{{ row.ladder_score ?? '-' }}</template>
           </el-table-column>
-          <el-table-column label="Rating" width="85" align="right">
-            <template #default="{ row }">{{ row.season_rating ?? row.highest_rating ?? '-' }}</template>
+          <el-table-column label="赛季 Rating" width="100" align="right">
+            <template #default="{ row }">{{ row.season_rating ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="最高 Rating" width="100" align="right">
+            <template #default="{ row }">{{ row.highest_rating ?? '-' }}</template>
           </el-table-column>
           <el-table-column label="WE" width="70" align="right">
             <template #default="{ row }">{{ row.season_we ?? '-' }}</template>
