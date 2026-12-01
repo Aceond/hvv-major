@@ -392,29 +392,43 @@ export async function upsertMatchMap(
   if (error) throw new Error(error.message)
 }
 
-/** 订阅赛程数据变更（比赛新增/修改/删除时通知前端刷新查看） */
-export function subscribeMatchChanges(onChange: () => void): () => void {
+/**
+ * 订阅 matches 表变更，并附带轮询兜底。
+ *
+ * 背景：自建后端的 Realtime `postgres_changes` 依赖 wal2json 插件，而
+ * postgres:17 官方镜像不带该插件（Debian 13 的 PGDG 仓库也未提供），
+ * 服务器日志里持续报 `ReplicationPollerMaxRetriesReached`，推送实际收不到。
+ *
+ * 因此这里不依赖订阅状态判断「是否已实时」——订阅可能显示 SUBSCRIBED 却
+ * 永远收不到数据。改为：轮询始终按 intervalMs 跑，Realtime 若将来修好，
+ * 推送作为额外的即时刷新叠加进来，两边重复刷新是幂等的重新拉取，无副作用。
+ */
+function subscribeMatchesWithPolling(
+  channelName: string,
+  onChange: () => void,
+  intervalMs = 20000,
+): () => void {
   if (!isSupabaseConfigured || !supabase) return () => {}
   const client = supabase
   const channel = client
-    .channel('matches-changes')
+    .channel(channelName)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, onChange)
     .subscribe()
+
+  const timer = setInterval(onChange, intervalMs)
+
   return () => {
+    clearInterval(timer)
     client.removeChannel(channel)
   }
 }
 
+/** 订阅赛程数据变更（比赛新增/修改/删除时通知前端刷新查看） */
+export function subscribeMatchChanges(onChange: () => void): () => void {
+  return subscribeMatchesWithPolling('matches-changes', onChange)
+}
+
 /** 订阅积分榜实时更新（比赛结果变更时自动刷新） */
 export function subscribeStandings(onUpdate: () => void): () => void {
-  if (!isSupabaseConfigured || !supabase) return () => {}
-  // 闭包内无法保留 null 收窄，先取出非空引用
-  const client = supabase
-  const channel = client
-    .channel('standings-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, onUpdate)
-    .subscribe()
-  return () => {
-    client.removeChannel(channel)
-  }
+  return subscribeMatchesWithPolling('standings-live', onUpdate)
 }
