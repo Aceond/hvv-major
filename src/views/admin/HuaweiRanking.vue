@@ -80,7 +80,7 @@ onMounted(load)
         <template #default="{ row }">{{ row.ladder_score ?? '-' }}</template>
       </el-table-column>
       <el-table-column label="Rating" width="90" align="center">
-        <template #default="{ row }">{{ row.season_rating ?? '-' }}</template>
+        <template #default="{ row }">{{ row.season_rating ?? row.highest_rating ?? '-' }}</template>
       </el-table-column>
       <el-table-column label="WE" width="80" align="center">
         <template #default="{ row }">{{ row.season_we ?? '-' }}</template>
