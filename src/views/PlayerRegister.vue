@@ -358,7 +358,7 @@ onMounted(async () => {
         type="info"
         :closable="false"
         title="注册流程"
-        description="选择要报名的赛事，填写选手姓名、完美 ID（完美对战平台用户名）、Steam64 位 ID 与在职状态（在职需填驻地和工号），并上传最近 3-5 个赛季的截图（可选，也可不上传），提交后由管理员审核。审核通过后进入该赛事选手池（以选手姓名展示），队长创建战队时将从池中选择队员；每人只能加入一支战队。"
+        description="选择要报名的赛事，填写选手姓名、完美 ID（完美对战平台用户名）、Steam64 位 ID 与在职状态（在职需填驻地和工号），并按下方要求上传「最近三个已结束赛季中最高分赛季的战绩截图」和「天梯赛季段位/分数走势图」，提交后由管理员审核。审核通过后进入该赛事选手池（以选手姓名展示），队长创建战队时将从池中选择队员；每人只能加入一支战队。"
         class="tip"
       />
 
@@ -534,6 +534,21 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="赛季截图">
           <div class="upload-wrap">
+            <div class="screenshot-guide">
+              <p class="guide-title">上传要求（审核必需）</p>
+              <ol class="guide-list">
+                <li>
+                  <b>最高分赛季战绩截图</b>：在<b>最近三个已结束赛季</b>（<b>不含当前新赛季</b>）中，找到你分数最高的那一个赛季，上传该赛季的数据截图。截图需能看到赛季名称、段位、天梯分 / Rating、WE、ADR、场次与胜率。
+                </li>
+                <li>
+                  <b>天梯走势图</b>：上传完美对战平台「赛季段位 / 分数走势」截图，需能看到赛季区间与分数变化曲线，用于核对段位与分数走势。
+                </li>
+                <li>
+                  <b>其他赛季截图（选传）</b>：若其余两个赛季也有战绩截图，可一并上传，便于管理员交叉核对。
+                </li>
+              </ol>
+              <p class="guide-note">支持 JPG / PNG，可一次框选多张；点击缩略图可放大核对。截图缺失或信息不全会影响审核进度。</p>
+            </div>
             <el-upload
               v-model:file-list="fileList"
               :auto-upload="false"
@@ -547,7 +562,7 @@ onMounted(async () => {
               <el-icon><Plus /></el-icon>
             </el-upload>
             <div class="form-tip">
-              上传最近 3-5 个赛季的段位/战绩截图（选传，数量不限），可一次框选多张，点击缩略图放大查看，供管理员审核；没上传或上传失败不影响提交
+              已上传 {{ fileList.length }} 张；点击缩略图可放大查看，可继续追加其他赛季截图
             </div>
           </div>
         </el-form-item>
@@ -602,5 +617,43 @@ onMounted(async () => {
 
 .upload-wrap {
   width: 100%;
+}
+
+.screenshot-guide {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--cs2-border-strong);
+  border-left: 3px solid var(--cs2-accent);
+  background: var(--cs2-panel-2);
+}
+
+.guide-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--cs2-accent);
+}
+
+.guide-list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--cs2-text-regular, #c6ccd8);
+}
+
+.guide-list li {
+  margin-bottom: 6px;
+}
+
+.guide-list b {
+  color: var(--cs2-text);
+}
+
+.guide-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--cs2-text-muted);
 }
 </style>

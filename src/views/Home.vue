@@ -113,7 +113,13 @@ onMounted(async () => {
 async function buildCarousel(evs: EventItem[]) {
   const items: CarouselItem[] = []
   const current = evs.find((e) => e.status !== 'ended')
-  if (current?.banner_url) items.push({ kind: 'banner', event: current })
+  if (current) {
+    // 数据库没配 banner_url 时用本地兜底图，保证赛事 banner 始终可见
+    items.push({
+      kind: 'banner',
+      event: { ...current, banner_url: current.banner_url || '/images/event-banner.png' },
+    })
+  }
   const ended = evs.filter((e) => e.status === 'ended')
   // 各届冠军数据并行加载，同时保持赛事原有顺序，避免慢 API 逐届串行阻塞首屏
   const championGroups = await Promise.all(

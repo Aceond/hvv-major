@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -6,7 +7,50 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-/** 退出登录并立即离开管理后台 */
+const groups = [
+  {
+    label: '工作台',
+    items: [{ label: '仪表盘', to: '/admin' }],
+  },
+  {
+    label: '赛事运营',
+    items: [
+      { label: '赛事管理', to: '/admin/events' },
+      { label: '往届冠军', to: '/admin/champions' },
+      { label: '赛程管理', to: '/admin/matches' },
+      { label: '数据录入', to: '/admin/stats' },
+    ],
+  },
+  {
+    label: '审核与成员',
+    items: [
+      { label: '账号审核', to: '/admin/accounts' },
+      { label: '选手审核', to: '/admin/players' },
+      { label: '战队审核', to: '/admin/teams' },
+    ],
+  },
+  {
+    label: '数据与设置',
+    items: [
+      { label: '华为分排行', to: '/admin/huawei-ranking' },
+      { label: '竞猜管理', to: '/admin/bets' },
+      { label: '站点设置', to: '/admin/settings' },
+    ],
+  },
+]
+
+const currentTitle = computed(() => {
+  for (const group of groups) {
+    const hit = group.items.find((item) => item.to === route.path)
+    if (hit) return hit.label
+  }
+  return '赛事运营中心'
+})
+
+function isActive(to: string) {
+  return to === '/admin' ? route.path === '/admin' : route.path.startsWith(to)
+}
+
 async function signOut() {
   await auth.signOut()
   router.push({ name: 'login' })
@@ -14,240 +58,296 @@ async function signOut() {
 </script>
 
 <template>
-  <el-container class="admin-layout">
-    <el-aside width="220px" class="aside">
-      <div class="aside-brand" @click="router.push({ name: 'admin-dashboard' })">
-        <span class="brand-mark">HVV</span>
-        <span class="brand-title">管理后台</span>
+  <div class="admin-shell">
+    <aside class="admin-sidebar">
+      <div class="side-brand" @click="router.push({ name: 'admin-dashboard' })">
+        <img src="/images/cs2-logo.png" alt="HVV Major" class="side-mark" />
+        <span class="side-copy">
+          <strong>赛事运营中心</strong>
+          <small>HVV MAJOR</small>
+        </span>
       </div>
-      <el-menu
-        :default-active="route.path"
-        router
-        class="aside-menu"
-      >
-        <el-menu-item index="/admin">
-          <span class="menu-label">仪表盘</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/events">
-          <span class="menu-label">赛事管理</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/champions">
-          <span class="menu-label">往届冠军</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/accounts">
-          <span class="menu-label">账号审核</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/players">
-          <span class="menu-label">选手审核</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/teams">
-          <span class="menu-label">战队审核</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/matches">
-          <span class="menu-label">赛程管理</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/stats">
-          <span class="menu-label">数据录入</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/huawei-ranking">
-          <span class="menu-label">华为分排行</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/bets">
-          <span class="menu-label">竞猜管理</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/settings">
-          <span class="menu-label">站点设置</span>
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
 
-    <el-container>
-      <el-header class="header" height="56px">
-        <span class="header-title">赛事运营中心</span>
-        <div class="header-actions">
-          <el-button class="ghost-btn" text size="small" @click="router.push({ name: 'home' })">
-            返回前台
-          </el-button>
-          <span class="divider" />
-          <span class="admin-name">{{ auth.profile?.username }}</span>
-          <el-button class="ghost-btn" text size="small" @click="signOut">
-            退出登录
-          </el-button>
+      <nav class="side-nav">
+        <div v-for="group in groups" :key="group.label" class="nav-group">
+          <p class="group-label">{{ group.label }}</p>
+          <button
+            v-for="item in group.items"
+            :key="item.to"
+            type="button"
+            class="nav-item"
+            :class="{ active: isActive(item.to) }"
+            @click="router.push(item.to)"
+          >
+            <span class="nav-dot" />
+            {{ item.label }}
+          </button>
         </div>
-      </el-header>
-      <el-main class="main">
+      </nav>
+
+      <div class="side-foot">UI v2 · 本地预览</div>
+    </aside>
+
+    <div class="admin-body">
+      <header class="admin-header">
+        <div class="head-title">
+          <small>管理后台</small>
+          <strong>{{ currentTitle }}</strong>
+        </div>
+        <div class="head-actions">
+          <button class="text-btn" type="button" @click="router.push({ name: 'home' })">返回前台</button>
+          <span class="divider" />
+          <span class="admin-user">{{ auth.user?.email || '管理员' }}</span>
+          <button class="text-btn" type="button" @click="signOut">退出登录</button>
+        </div>
+      </header>
+
+      <main class="admin-main">
         <router-view />
-      </el-main>
-    </el-container>
-  </el-container>
+      </main>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.admin-layout {
+.admin-shell {
+  display: flex;
   min-height: 100vh;
+  background: var(--ui-bg);
 }
 
-.aside {
+.admin-sidebar {
+  width: 232px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, var(--cs2-bg-soft), var(--cs2-panel));
-  border-right: 1px solid var(--cs2-border);
+  background: var(--ui-surface);
+  border-right: 1px solid var(--ui-border);
 }
 
-.aside-brand {
+.side-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 18px 20px;
+  gap: 10px;
+  padding: 20px 18px;
   cursor: pointer;
 }
 
-.brand-mark {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: var(--cs2-accent);
+.side-mark {
+  display: block;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(255, 176, 32, 0.28));
 }
 
-.brand-title {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--cs2-text);
+.side-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
-.aside-menu {
+.side-copy strong {
+  font-size: 14px;
+  color: var(--ui-text);
+}
+
+.side-copy small {
+  margin-top: 2px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ui-text-muted);
+}
+
+.side-nav {
   flex: 1;
-  border-right: none;
-  --el-menu-bg-color: transparent;
-  --el-menu-text-color: var(--cs2-text-muted);
-  --el-menu-hover-bg-color: var(--cs2-panel-2);
-  --el-menu-active-color: var(--cs2-accent);
+  overflow-y: auto;
+  padding: 4px 12px 16px;
 }
 
-.aside-menu :deep(.el-menu-item) {
-  height: 46px;
-  margin: 2px 10px;
-  border-radius: 6px;
+.nav-group {
+  margin-bottom: 18px;
+}
+
+.group-label {
+  margin: 0 8px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ui-text-muted);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-text-soft);
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 1px;
+  text-align: left;
+  cursor: pointer;
 }
 
-.aside-menu :deep(.el-menu-item.is-active) {
-  position: relative;
-  background: var(--cs2-accent-soft);
-  color: var(--cs2-accent);
+.nav-item:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-primary);
 }
 
-.aside-menu :deep(.el-menu-item.is-active)::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 20%;
-  bottom: 20%;
-  width: 3px;
-  background: var(--cs2-accent);
-  border-radius: 2px;
+.nav-item.active {
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
 }
 
-.header {
+.nav-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ui-border-strong);
+}
+
+.nav-item.active .nav-dot {
+  background: var(--ui-primary);
+}
+
+.side-foot {
+  padding: 14px 18px;
+  border-top: 1px solid var(--ui-border);
+  color: var(--ui-text-muted);
+  font-size: 11px;
+}
+
+.admin-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(16, 20, 29, 0.7);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--cs2-border);
+  padding: 0 28px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--ui-border);
 }
 
-.header-title {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--cs2-text);
+.head-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
-.header-actions {
+.head-title small {
+  color: var(--ui-text-muted);
+  font-size: 11px;
+}
+
+.head-title strong {
+  color: var(--ui-text);
+  font-size: 16px;
+}
+
+.head-actions {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.admin-name {
-  color: var(--cs2-text-muted);
+.text-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-muted);
   font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.ghost-btn {
-  color: var(--cs2-text-muted);
-}
-
-.ghost-btn:hover {
-  color: var(--cs2-accent);
+.text-btn:hover {
+  color: var(--ui-primary);
 }
 
 .divider {
   width: 1px;
   height: 16px;
-  background: var(--cs2-border-strong);
+  background: var(--ui-border);
 }
 
-.main {
-  background: var(--cs2-bg);
+.admin-user {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-soft);
 }
 
-/* ---------- 移动端适配：侧栏改为顶部横向菜单 ---------- */
-@media (max-width: 768px) {
-  .admin-layout {
+.admin-main {
+  flex: 1;
+  padding: 26px 28px 48px;
+}
+
+@media (max-width: 900px) {
+  .admin-shell {
     display: block;
   }
 
-  .aside {
+  .admin-sidebar {
+    width: 100%;
     flex-direction: row;
     align-items: center;
-    width: 100% !important;
-    border-right: none;
-    border-bottom: 1px solid var(--cs2-border);
     position: sticky;
     top: 0;
-    z-index: 100;
+    z-index: 60;
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-border);
   }
 
-  .aside-brand {
-    padding: 10px 12px;
+  .side-brand {
+    padding: 10px 14px;
     flex-shrink: 0;
   }
-  .aside-brand .brand-title {
+
+  .side-copy,
+  .side-foot,
+  .group-label {
     display: none;
   }
 
-  .aside-menu {
+  .side-nav {
     display: flex;
-    flex-direction: row;
+    flex: 1;
     overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .aside-menu::-webkit-scrollbar {
-    display: none;
-  }
-  .aside-menu :deep(.el-menu-item) {
-    margin: 2px 4px;
-    height: 40px;
-    white-space: nowrap;
+    padding: 0 8px 0 0;
   }
 
-  .header {
-    padding: 0 12px;
-    height: 48px;
+  .nav-group {
+    display: flex;
+    margin: 0;
   }
-  .header-actions {
-    gap: 6px;
+
+  .nav-item {
+    width: auto;
+    white-space: nowrap;
+    margin: 4px 2px;
   }
-  .admin-name {
-    display: none;
+
+  .admin-header {
+    height: 52px;
+    padding: 0 14px;
   }
-  .header-title {
-    font-size: 13px;
+
+  .admin-main {
+    padding: 18px 12px 36px;
   }
 }
 </style>

@@ -20,22 +20,29 @@ function r2(v: number): number {
   return Math.round(v * 100) / 100
 }
 
-/** 某赛事的全部阶段 id（eventId 为空返回空数组，调用方据此不按赛事过滤） */
-async function stageIdsOfEvent(eventId?: string): Promise<string[]> {
+/**
+ * 某赛事的全部阶段 id。
+ * - eventId 为空：返回 []，表示不按赛事过滤（全部赛事）
+ * - 指定赛事但没有阶段：返回 null，调用方必须短路为空结果，
+ *   否则 in(stage_id, []) 被跳过会把其它赛事的数据全捞出来
+ */
+async function stageIdsOfEvent(eventId?: string): Promise<string[] | null> {
   if (!eventId) return []
   const stages = await listStages(eventId)
-  return stages.map((s) => s.id)
+  return stages.length ? stages.map((s) => s.id) : null
 }
 
 /** 队伍数据排行（可按赛事、组别、阶段筛选；stageId 为空 = 该赛事/全部阶段汇总） */
 export async function getTeamStats(groupId?: string, stageId?: string, eventId?: string): Promise<TeamStatRow[]> {
+  const stageIds = await stageIdsOfEvent(eventId)
+  if (stageIds === null) return []
   if (!isSupabaseConfigured || !supabase) {
     return mockTeamStats
       .filter((s) => !groupId || s.group_id === groupId)
       .filter((s) => !stageId || s.stage_id === stageId)
+      .filter((s) => !stageIds.length || (s.stage_id !== null && stageIds.includes(s.stage_id)))
       .sort((a, b) => b.win_rate - a.win_rate || b.kd - a.kd)
   }
-  const stageIds = await stageIdsOfEvent(eventId)
   let query = supabase
     .from('team_stats')
     .select('*, team:teams(name, tag), group:groups(name), stage:stages(name)')
@@ -117,6 +124,7 @@ export async function saveTeamStat(row: TeamStatRow) {
 export async function getTeamNetPoints(groupId?: string, stageId?: string, eventId?: string): Promise<Record<string, number>> {
   if (!isSupabaseConfigured || !supabase) return {}
   const stageIds = await stageIdsOfEvent(eventId)
+  if (stageIds === null) return {}
   let query = supabase
     .from('matches')
     .select('team_a_id, team_b_id, team_a_score, team_b_score, status, group_id, stage_id')
@@ -142,16 +150,18 @@ export async function getTeamWinStats(
   stageId?: string,
   eventId?: string,
 ): Promise<Record<string, { played: number; wins: number; win_rate: number }>> {
+  const stageIds = await stageIdsOfEvent(eventId)
+  if (stageIds === null) return {}
   const rows = [] as Array<{ team_a_id: string | null; team_b_id: string | null; team_a_score: number; team_b_score: number }>
   if (!isSupabaseConfigured || !supabase) {
     for (const m of mockMatches) {
       if (m.status !== 'completed') continue
       if (groupId && m.group_id !== groupId) continue
       if (stageId && m.stage_id !== stageId) continue
+      if (stageIds.length && (!m.stage_id || !stageIds.includes(m.stage_id))) continue
       rows.push(m)
     }
   } else {
-    const stageIds = await stageIdsOfEvent(eventId)
     let query = supabase
       .from('matches')
       .select('team_a_id, team_b_id, team_a_score, team_b_score')
@@ -204,12 +214,15 @@ export async function getParticipatingTeams(
     avg_kills: 0, avg_deaths: 0, avg_assists: 0,
     total_kills: 0, total_deaths: 0, total_assists: 0,
   })
+  const stageIds = await stageIdsOfEvent(eventId)
+  if (stageIds === null) return []
   if (!isSupabaseConfigured || !supabase) {
     const ids = new Set<string>()
     for (const m of mockMatches) {
       if (m.status !== 'completed') continue
       if (groupId && m.group_id !== groupId) continue
       if (stageId && m.stage_id !== stageId) continue
+      if (stageIds.length && (!m.stage_id || !stageIds.includes(m.stage_id))) continue
       if (m.team_a_id) ids.add(m.team_a_id)
       if (m.team_b_id) ids.add(m.team_b_id)
     }
@@ -224,7 +237,6 @@ export async function getParticipatingTeams(
       })
     })
   }
-  const stageIds = await stageIdsOfEvent(eventId)
   let query = supabase.from('matches').select('team_a_id, team_b_id').eq('status', 'completed')
   if (groupId) query = query.eq('group_id', groupId)
   if (stageId) query = query.eq('stage_id', stageId)
@@ -515,6 +527,7 @@ export async function getPlayerStatsAggregated(
   const stageFilter = (sid: string | null | undefined): boolean => {
     if (stageId) return sid === stageId
     if (!eventId) return true
+    if (stageIds === null) return false
     return sid !== null && sid !== undefined && stageIds.includes(sid)
   }
   let raw: RawStatRow[]
