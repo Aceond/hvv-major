@@ -1,5 +1,5 @@
 // 报名模块数据访问层（个人选手注册 + 战队报名）
-// 流程：个人提交注册申请（完美 ID + 最近 3-5 赛季截图）→ 管理员审核通过后进入选手池 → 队长创建战队时从选手池中选择队员
+// 流程：个人提交注册申请（完美 ID + 最近三赛季最高分赛季战绩截图 + 天梯走势图）→ 管理员审核通过后进入选手池 → 队长创建战队时从选手池中选择队员
 // 未配置 Supabase（演示模式）时返回 mock 数据，配置密钥并执行 schema.sql 后为真实调用。
 import { supabase, isSupabaseConfigured } from '@/lib/supabase'
 import { mockMembers, mockPlayerStats, mockPlayers, mockStages, mockTeams } from '@/mock/data'
@@ -46,7 +46,7 @@ export function calcHuaweiScore(s: SeasonStats): number {
   return Math.round(score * 100) / 100
 }
 
-/** 个人选手注册申请：选择报名赛事，填写选手姓名与完美 ID，自选近 3 赛季最高段位与最高 Rating（可选），选择在职状态（在职需填驻地和工号），上传最近 3-5 个赛季的截图，提交后由管理员审核 */
+/** 个人选手注册申请：选择报名赛事，填写选手姓名与完美 ID，自选近 3 赛季最高段位与最高 Rating（可选），选择在职状态（在职需填驻地和工号），上传最近三个已结束赛季中最高分赛季的战绩截图与天梯走势图，提交后由管理员审核 */
 export async function submitPlayerApplication(
   pwUsername: string,
   displayName: string,

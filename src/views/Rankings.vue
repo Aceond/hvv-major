@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Sortable from 'sortablejs'
 import type { EventItem, Group, PlayerStatRow, Stage, TeamStatRow } from '@/api/types'
 import { STAGE_STATUS_LABEL } from '@/api/types'
@@ -67,6 +67,7 @@ const currentGroup = ref<string>('')
 const teamRows = ref<TeamStatRow[]>([])
 const playerRows = ref<PlayerStatRow[]>([])
 const loading = ref(false)
+const noStageHint = computed(() => !!currentEvent.value && stages.value.length === 0)
 
 let sortable: Sortable | null = null
 
@@ -289,6 +290,7 @@ function format(col: StatCol, value: number): string {
       >
         <el-option v-for="g in groups" :key="g.id" :label="g.name" :value="g.id" />
       </el-select>
+      <span v-if="noStageHint" class="no-stage-hint">该赛事尚未配置阶段，暂无排行数据</span>
       <span class="tip-hint">点击表头排序 · 拖动表头调整列顺序</span>
     </div>
 
@@ -422,6 +424,12 @@ function format(col: StatCol, value: number): string {
 .tip-hint {
   font-size: 12px;
   color: var(--cs2-text-muted);
+}
+
+.no-stage-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cs2-accent);
 }
 
 .rank {

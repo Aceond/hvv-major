@@ -9,9 +9,11 @@ import App from './App.vue'
 import router from './router'
 import { useAuthStore } from '@/stores/auth'
 import './style.css'
+import './ui2.css'
 
-// CS2 主题：全局启用暗色模式
+// UI v2：CS2 暗黑战术电竞视觉层（覆盖在 Element Plus 暗色主题之上）
 document.documentElement.classList.add('dark')
+document.documentElement.classList.add('ui-v2')
 
 const app = createApp(App)
 

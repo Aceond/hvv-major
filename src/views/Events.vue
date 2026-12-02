@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { EventItem } from '@/api/types'
 import { EVENT_STATUS_LABEL } from '@/api/types'
@@ -8,6 +8,7 @@ import { listEvents } from '@/api/event'
 const router = useRouter()
 const events = ref<EventItem[]>([])
 const loading = ref(false)
+const currentEvent = computed(() => events.value.find((e) => e.status !== 'ended') ?? null)
 
 function statusType(s: EventItem['status']) {
   return s === 'signup' ? 'success' : s === 'running' ? 'warning' : 'info'
@@ -31,6 +32,14 @@ onMounted(load)
     <p class="subtitle">
       HVV Major 为持续举办的系列赛事（当前已到第十一届）。选择本次要参加的赛事进行个人注册报名。
     </p>
+
+    <section v-if="currentEvent" class="event-banner">
+      <div class="banner-content">
+        <span class="banner-overline">CURRENT EVENT · 第 {{ currentEvent.edition }} 届</span>
+        <h3>{{ currentEvent.name }}</h3>
+        <p>{{ currentEvent.description || '报名通道开放中，立即加入本届赛事。' }}</p>
+      </div>
+    </section>
 
     <div v-loading="loading" class="event-list">
       <div
@@ -92,6 +101,59 @@ onMounted(load)
   margin: 0 0 24px;
   color: var(--cs2-text-muted);
   font-size: 13px;
+}
+
+.event-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 184px;
+  margin-bottom: 22px;
+  padding: 32px 38px;
+  background:
+    linear-gradient(90deg, rgba(8, 10, 14, 0.96) 0%, rgba(8, 10, 14, 0.72) 52%, rgba(8, 10, 14, 0.24) 100%),
+    url('/images/event-banner.png') center 42% / cover no-repeat;
+  border: 1px solid #2a3240;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  box-shadow: var(--ui-shadow);
+  overflow: hidden;
+}
+
+.event-banner::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 62px;
+  background: linear-gradient(180deg, transparent, rgba(8, 10, 14, 0.92));
+  pointer-events: none;
+}
+
+.banner-content {
+  position: relative;
+  z-index: 1;
+  max-width: 620px;
+}
+
+.banner-overline {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--cs2-accent);
+}
+
+.event-banner h3 {
+  margin: 10px 0 8px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.75);
+}
+
+.event-banner p {
+  margin: 0;
+  font-size: 13px;
+  color: #c1c9d6;
 }
 
 .event-list {
@@ -238,6 +300,18 @@ onMounted(load)
 
 /* ---------- 移动端适配 ---------- */
 @media (max-width: 768px) {
+  .event-banner {
+    min-height: 152px;
+    padding: 22px 18px;
+    background:
+      linear-gradient(90deg, rgba(8, 10, 14, 0.94), rgba(8, 10, 14, 0.62)),
+      url('/images/event-banner.png') 60% center / cover no-repeat;
+  }
+
+  .event-banner h3 {
+    font-size: 22px;
+  }
+
   .event-row {
     flex-direction: column;
     gap: 12px;

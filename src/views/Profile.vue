@@ -166,8 +166,8 @@ async function savePassword() {
                 <Cs2Logo :size="44" />
               </div>
               <div>
-                <div class="name">{{ application?.display_name || auth.profile?.nickname || '未填写姓名' }}</div>
-                <div class="sub">{{ auth.user?.email }}</div>
+                <div class="name">{{ auth.user?.email || '未登录' }}</div>
+                <div class="sub">登录 ID</div>
               </div>
             </div>
             <el-descriptions :column="1" size="small" class="descriptions">
