@@ -140,6 +140,26 @@ export async function updatePlayerApplication(
   if (profErr) throw new Error(`同步选手主档失败：${profErr.message}`)
 }
 
+export interface HuaweiScorePatch {
+  ladder_score: number | null
+  season_rating: number | null
+  season_we: number | null
+  season_adr: number | null
+  season_matches: number | null
+  season_winrate: number | null
+  huawei_score: number | null
+}
+
+/** 管理员修正选手的赛季原始数据与华为分（仅改报名行，不动 profiles 的审核参考字段） */
+export async function updateHuaweiScore(appId: string, patch: HuaweiScorePatch): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase
+    .from('player_applications')
+    .update(patch)
+    .eq('id', appId)
+  if (error) throw new Error(`修正华为分失败：${error.message}`)
+}
+
 /** 账号列表（账号审核用）：展示用户名/邮箱/角色/审核状态/注册时间 */
 export async function listAccounts(): Promise<AccountItem[]> {
   if (!isSupabaseConfigured || !supabase) return []
