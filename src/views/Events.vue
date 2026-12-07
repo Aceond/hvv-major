@@ -3,12 +3,17 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { EventItem } from '@/api/types'
 import { EVENT_STATUS_LABEL } from '@/api/types'
-import { listEvents } from '@/api/event'
+import { listEvents, listEventSignupCounts, type SignupCount } from '@/api/event'
 
 const router = useRouter()
 const events = ref<EventItem[]>([])
+const signupCounts = ref<Record<string, SignupCount>>({})
 const loading = ref(false)
 const currentEvent = computed(() => events.value.find((e) => e.status !== 'ended') ?? null)
+
+function countOf(id: string): SignupCount {
+  return signupCounts.value[id] ?? { player_count: 0, team_count: 0 }
+}
 
 function statusType(s: EventItem['status']) {
   return s === 'signup' ? 'success' : s === 'running' ? 'warning' : 'info'
@@ -17,7 +22,12 @@ function statusType(s: EventItem['status']) {
 async function load() {
   loading.value = true
   try {
-    events.value = await listEvents()
+    const [list, counts] = await Promise.all([
+      listEvents(),
+      listEventSignupCounts().catch(() => ({})),
+    ])
+    events.value = list
+    signupCounts.value = counts
   } finally {
     loading.value = false
   }
@@ -38,6 +48,17 @@ onMounted(load)
         <span class="banner-overline">CURRENT EVENT · 第 {{ currentEvent.edition }} 届</span>
         <h3>{{ currentEvent.name }}</h3>
         <p>{{ currentEvent.description || '报名通道开放中，立即加入本届赛事。' }}</p>
+        <div class="banner-stats">
+          <div class="banner-stat">
+            <strong>{{ countOf(currentEvent.id).player_count }}</strong>
+            <span>选手已报名</span>
+          </div>
+          <span class="banner-stat-divider" />
+          <div class="banner-stat">
+            <strong>{{ countOf(currentEvent.id).team_count }}</strong>
+            <span>战队已报名</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -69,6 +90,12 @@ onMounted(load)
             <div v-if="e.start_at" class="meta-line">
               <span class="meta-label">开赛时间</span>
               {{ e.start_at.slice(0, 10) }}{{ e.end_at ? ` ~ ${e.end_at.slice(0, 10)}` : '' }}
+            </div>
+            <div class="meta-line">
+              <span class="meta-label">报名人数</span>
+              <b class="count-num">{{ countOf(e.id).player_count }}</b> 人
+              <span class="meta-sep">·</span>
+              <b class="count-num">{{ countOf(e.id).team_count }}</b> 支战队
             </div>
           </div>
         </div>
@@ -154,6 +181,39 @@ onMounted(load)
   margin: 0;
   font-size: 13px;
   color: #c1c9d6;
+}
+
+.banner-stats {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.banner-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.banner-stat strong {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--cs2-accent);
+  text-shadow: 0 0 18px rgba(255, 176, 32, 0.35);
+}
+
+.banner-stat span {
+  font-size: 12px;
+  color: #c1c9d6;
+  letter-spacing: 0.04em;
+}
+
+.banner-stat-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 176, 32, 0.28);
 }
 
 .event-list {
@@ -279,6 +339,17 @@ onMounted(load)
   white-space: nowrap;
 }
 
+.count-num {
+  color: var(--cs2-accent);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.meta-sep {
+  color: var(--cs2-text-muted);
+  opacity: 0.6;
+}
+
 .row-actions {
   display: flex;
   flex-direction: column;
@@ -310,6 +381,25 @@ onMounted(load)
 
   .event-banner h3 {
     font-size: 22px;
+  }
+
+  .banner-stats {
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .banner-stat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .banner-stat strong {
+    font-size: 24px;
+  }
+
+  .banner-stat span {
+    font-size: 11px;
   }
 
   .event-row {

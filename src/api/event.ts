@@ -123,6 +123,37 @@ export async function listSignupEvents(): Promise<EventItem[]> {
   return all.filter((e) => e.status === 'signup')
 }
 
+export interface SignupCount {
+  player_count: number
+  team_count: number
+}
+
+/**
+ * 各赛事报名人数（公开展示，仅聚合数字，不含报名明细）。
+ * player_count = 审核通过的选手数；team_count = 未拒绝的战队数。
+ */
+export async function listEventSignupCounts(): Promise<Record<string, SignupCount>> {
+  if (!isSupabaseConfigured || !supabase) {
+    // 演示模式：给每届赛事编一个稳定数字，便于本地预览
+    const counts: Record<string, SignupCount> = {}
+    const all = [...mockEvents].sort((a, b) => (b.edition ?? 0) - (a.edition ?? 0))
+    all.forEach((e, i) => {
+      counts[e.id] = { player_count: 24 + i * 12, team_count: Math.max(0, 6 - i * 2) }
+    })
+    return counts
+  }
+  const { data, error } = await supabase.rpc('get_event_signup_counts')
+  if (error) return {}
+  const result: Record<string, SignupCount> = {}
+  for (const row of (data ?? []) as Array<{ event_id: string; player_count: number | string; team_count: number | string }>) {
+    result[row.event_id] = {
+      player_count: Number(row.player_count) || 0,
+      team_count: Number(row.team_count) || 0,
+    }
+  }
+  return result
+}
+
 /** 管理员发布赛事 */
 export async function createEvent(input: Partial<EventItem>): Promise<EventItem | null> {
   if (!isSupabaseConfigured || !supabase) {
