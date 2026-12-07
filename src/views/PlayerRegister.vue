@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, type UploadFile, type UploadUserFile } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
@@ -9,6 +10,7 @@ import { listSignupEvents } from '@/api/event'
 import { calcHuaweiScore, listMyPlayerApplication, submitPlayerApplication } from '@/api/registration'
 
 const auth = useAuthStore()
+const route = useRoute()
 const saving = ref(false)
 const status = ref<ApplicationStatus | null>(null)
 const events = ref<EventItem[]>([])
@@ -311,7 +313,11 @@ function onEventChange(eventId: string) {
 onMounted(async () => {
   events.value = await listSignupEvents()
   eventsLoaded.value = true
-  form.eventId = events.value[0]?.id ?? ''
+  // 站内信「重新填写报名」带 event 参数时预选对应赛事
+  const wanted = String(route.query.event ?? '')
+  form.eventId = (wanted && events.value.some((e) => e.id === wanted))
+    ? wanted
+    : events.value[0]?.id ?? ''
   form.pwUsername = auth.profile?.pw_username ?? ''
   form.displayName = auth.profile?.nickname ?? ''
   await loadMyApp(form.eventId)

@@ -12,6 +12,7 @@ import type {
   TeamMember,
 } from './types'
 import { listStages } from './match'
+import { demoPushNotification } from './notifications'
 
 // 演示模式下的注册申请（内存存储，页面刷新后清空；真实环境存 player_applications 表）
 const demoApplications: PlayerApplication[] = []
@@ -225,6 +226,17 @@ export async function reviewPlayerApplication(
       const me = mockPlayers.find((p) => p.id === app.profile_id)
       if (me) me.highest_rating = ratingVal
     }
+    // 演示模式站内信（真实环境由数据库触发器写入）
+    demoPushNotification({
+      user_id: app.profile_id,
+      type: status === 'approved' ? 'application_approved' : 'application_rejected',
+      title: status === 'approved' ? '报名审核通过' : '报名审核未通过',
+      body: status === 'approved'
+        ? '你提交的个人选手报名已通过审核，已进入选手池。队长创建战队时可在此选手池中选择你。'
+        : '你提交的个人选手报名未通过审核。请检查报名信息与赛季截图是否符合要求，然后点击消息中的「重新填写报名」再次提交。',
+      event_id: app.event_id,
+      application_id: app.id,
+    })
     if (status === 'approved') {
       const me = mockPlayers.find((p) => p.id === app.profile_id)
       if (me) {

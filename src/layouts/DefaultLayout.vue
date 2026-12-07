@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, Menu } from '@element-plus/icons-vue'
+import { ArrowDown, Bell, Menu } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { isSupabaseConfigured } from '@/lib/supabase'
+import { countUnreadNotifications } from '@/api/notifications'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +38,7 @@ const moreNav = computed(() => {
   if (canUseMemberPages.value) {
     items.push({ label: '约战录入', to: '/booking' })
     items.push({ label: '竞猜', to: '/bet' })
+    items.push({ label: '消息中心', to: '/notifications' })
     items.push({ label: '个人中心', to: '/profile' })
   }
   if (auth.reviewBlocked) items.push({ label: '账号审核状态', to: '/review-status' })
@@ -45,6 +47,19 @@ const moreNav = computed(() => {
 
 const displayName = computed(() => auth.user?.email || '选手')
 const avatarText = computed(() => displayName.value.slice(0, 1).toUpperCase())
+const unreadCount = ref(0)
+
+async function refreshUnread() {
+  if (!auth.isLoggedIn || auth.isGuest) {
+    unreadCount.value = 0
+    return
+  }
+  try {
+    unreadCount.value = await countUnreadNotifications()
+  } catch {
+    unreadCount.value = 0
+  }
+}
 
 function isActive(to: string) {
   return to === '/' ? route.path === '/' : route.path.startsWith(to)
@@ -67,7 +82,12 @@ function goAdmin() {
 async function signOut() {
   await auth.signOut()
   router.push({ name: 'login' })
+  unreadCount.value = 0
 }
+
+onMounted(refreshUnread)
+watch(() => route.fullPath, refreshUnread)
+watch(() => auth.user?.id, refreshUnread)
 </script>
 
 <template>
@@ -126,6 +146,17 @@ async function signOut() {
       <div class="header-actions">
         <button class="header-link" type="button" @click="goAdmin">管理后台</button>
 
+        <button
+          v-if="auth.isLoggedIn && !auth.isGuest"
+          class="bell-btn"
+          type="button"
+          :aria-label="`消息中心，${unreadCount} 条未读`"
+          @click="go('/notifications')"
+        >
+          <el-icon :size="19"><Bell /></el-icon>
+          <span v-if="unreadCount" class="bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+        </button>
+
         <template v-if="auth.isLoggedIn">
           <el-dropdown trigger="click">
             <span class="user-chip">
@@ -136,6 +167,9 @@ async function signOut() {
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item v-if="canUseMemberPages" @click="go('/profile')">个人中心</el-dropdown-item>
+                <el-dropdown-item v-if="canUseMemberPages" @click="go('/notifications')">
+                  消息中心<span v-if="unreadCount">（{{ unreadCount }} 条未读）</span>
+                </el-dropdown-item>
                 <el-dropdown-item v-if="canUseMemberPages" @click="go('/my-team')">我的战队</el-dropdown-item>
                 <el-dropdown-item v-if="auth.reviewBlocked" @click="go('/review-status')">账号审核状态</el-dropdown-item>
                 <el-dropdown-item divided @click="signOut">退出登录</el-dropdown-item>
@@ -331,6 +365,42 @@ async function signOut() {
 
 .header-link:hover {
   color: var(--ui-primary);
+}
+
+.bell-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--ui-text-soft);
+  cursor: pointer;
+}
+
+.bell-btn:hover {
+  color: var(--ui-primary);
+  border-color: var(--ui-primary);
+}
+
+.bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #e05252;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .primary-btn {

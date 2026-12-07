@@ -510,6 +510,23 @@ html.ui-v2 .text-btn:hover {
   color: var(--ui-primary);
 }
 
+html.ui-v2 .bell-btn {
+  border-radius: 0;
+  border-color: var(--ui-border);
+  background: var(--ui-surface-2);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+
+html.ui-v2 .bell-btn:hover {
+  background: var(--ui-primary-soft);
+}
+
+html.ui-v2 .bell-badge {
+  border-radius: 0;
+  background: #e05252;
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+}
+
 html.ui-v2 .primary-btn {
   border-radius: 0;
   background: var(--ui-primary);

@@ -23,6 +23,7 @@ const router = createRouter({
         { path: 'standings', name: 'standings', component: () => import('@/views/Standings.vue') },
         { path: 'rankings', name: 'rankings', component: () => import('@/views/Rankings.vue') },
         { path: 'profile', name: 'profile', component: () => import('@/views/Profile.vue') },
+        { path: 'notifications', name: 'notifications', component: () => import('@/views/Notifications.vue') },
         { path: 'login', name: 'login', component: () => import('@/views/Login.vue') },
         { path: 'review-status', name: 'review-status', component: () => import('@/views/AuditStatus.vue') },
       ],
@@ -52,9 +53,9 @@ const router = createRouter({
 })
 
 // 待审核/被拒账号仅可访问的页面白名单（公开浏览 + 审核状态提示页 + 两个报名入口，否则新注册用户永远报不了名）
-const REVIEW_OPEN_PAGES = ['home', 'events', 'matches', 'standings', 'rankings', 'review-status', 'login', 'player-register', 'register', 'my-team', 'forum', 'post-detail']
+const REVIEW_OPEN_PAGES = ['home', 'events', 'matches', 'standings', 'rankings', 'review-status', 'login', 'player-register', 'register', 'my-team', 'forum', 'post-detail', 'notifications']
 // 需登录才能使用的页面（未登录 / 游客一律跳转登录页，权限与游客一致）
-const AUTH_PAGES = ['booking', 'profile', 'player-register', 'register', 'my-team', 'bet']
+const AUTH_PAGES = ['booking', 'profile', 'notifications', 'player-register', 'register', 'my-team', 'bet']
 
 /** 给 Promise 加超时竞速：超过 timeoutMs 直接放行，避免导航被挂起的请求无限阻塞 */
 function withTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T | undefined> {
