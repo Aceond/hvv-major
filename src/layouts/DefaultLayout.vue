@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { ArrowDown, Bell, Menu } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { isSupabaseConfigured } from '@/lib/supabase'
@@ -71,12 +70,9 @@ function go(path: string) {
 }
 
 function goAdmin() {
-  if (auth.isLoggedIn && auth.isAdmin) {
-    router.push({ name: 'admin-dashboard' })
-  } else {
-    ElMessage.info('请先以管理员身份登录后进入管理后台')
-    router.push({ name: 'login' })
-  }
+  // 入口只对管理员渲染，这里只是兜底（角色被降级后残留的点击）
+  if (!auth.isAdmin) return
+  router.push({ name: 'admin-dashboard' })
 }
 
 async function signOut() {
@@ -144,7 +140,7 @@ watch(() => auth.user?.id, refreshUnread)
       </nav>
 
       <div class="header-actions">
-        <button class="header-link" type="button" @click="goAdmin">管理后台</button>
+        <button v-if="auth.isAdmin" class="header-link" type="button" @click="goAdmin">管理后台</button>
 
         <button
           v-if="auth.isLoggedIn && !auth.isGuest"
@@ -237,6 +233,10 @@ watch(() => auth.user?.id, refreshUnread)
         <template v-if="auth.reviewBlocked">
           <p class="drawer-label">账号</p>
           <button class="drawer-item" type="button" @click="go('/review-status')">账号审核状态</button>
+        </template>
+        <template v-if="auth.isAdmin">
+          <p class="drawer-label">管理</p>
+          <button class="drawer-item" type="button" @click="goAdmin">管理后台</button>
         </template>
       </div>
     </el-drawer>
