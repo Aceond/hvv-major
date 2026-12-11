@@ -22,9 +22,8 @@ const PROBE_TIMEOUT_MS = 4_000
 // 这里负责在各条链路之间自动选择与切换：
 //   直连  → https://api.hwmajor.club:8443   （外网用户，0.15s）
 //   反代1 → https://major.hwmajor.club/api  （Worker 路由，同域）
-//   反代2 → https://gw.hwmajor.club         （Pages 自定义域，独立子域）
-// 两个反代任选其一部署即可，没部署的那个探活失败后自动跳过，不影响使用。
-// 外网用户始终优先直连，不会因为多了代理而变慢。
+// 原「反代2 → gw.hwmajor.club」已于 2026-12 移除：该子域的 DNS 记录已不存在，
+// 保留只会让每次回退白等 4s 探活超时。要恢复的话先在 Cloudflare 补回 DNS + 路由。
 
 /** 直连源站基址（去掉末尾斜杠） */
 const DIRECT_BASE = (url ?? '').replace(/\/$/, '')
@@ -34,7 +33,6 @@ const PROXY_BASES = [
   typeof location !== 'undefined' && location.origin && location.origin !== 'null'
     ? `${location.origin}/api`
     : '',
-  'https://gw.hwmajor.club',
 ].filter(Boolean)
 
 /** 所有可用基址：直连排第一 */

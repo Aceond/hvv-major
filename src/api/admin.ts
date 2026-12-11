@@ -160,13 +160,16 @@ export async function updateHuaweiScore(appId: string, patch: HuaweiScorePatch):
   if (error) throw new Error(`修正华为分失败：${error.message}`)
 }
 
-/** 账号列表（账号审核用）：展示用户名/邮箱/角色/审核状态/注册时间 */
+/**
+ * 账号列表（账号审核用）：展示用户名/邮箱/角色/审核状态/注册时间。
+ *
+ * profiles.email 不再对 anon / authenticated 开放列级 SELECT（防爬取用户邮箱），
+ * 邮箱只能通过 admin_list_accounts() 这个 security definer RPC 读取，函数内部校验 is_admin()。
+ */
 export async function listAccounts(): Promise<AccountItem[]> {
   if (!isSupabaseConfigured || !supabase) return []
-  const { data } = await supabase
-    .from('profiles')
-    .select('id, username, email, role, account_status, created_at')
-    .order('created_at', { ascending: false })
+  const { data, error } = await supabase.rpc('admin_list_accounts')
+  if (error) throw new Error(`读取账号列表失败：${error.message}`)
   return (data as AccountItem[]) ?? []
 }
 
