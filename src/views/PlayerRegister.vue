@@ -328,6 +328,13 @@ onMounted(async () => {
   <div class="page-container">
     <h2 class="title">个人选手注册</h2>
 
+    <div class="calc-entry">
+      <span>不确定华为分怎么算？</span>
+      <el-button size="small" plain @click="$router.push('/huawei-calc')">
+        打开华为分计算器
+      </el-button>
+    </div>
+
     <el-steps :active="status === 'approved' ? 2 : 1" align-center class="steps">
       <el-step title="提交注册申请" />
       <el-step title="管理员审核" />
@@ -595,6 +602,16 @@ onMounted(async () => {
 <style scoped>
 .title {
   margin: 0 0 16px;
+}
+
+.calc-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--cs2-muted, #9aa4b2);
 }
 
 .steps {

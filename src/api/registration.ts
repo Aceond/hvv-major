@@ -36,6 +36,10 @@ export interface SeasonStats {
  * 华为分计算公式：
  * 天梯分*(天梯分+10000)/10000*((WE+10)/20)*SQRT(rating)*((adr+100)/200)*(1-(3/场次/2))
  * 结果保留两位小数。
+ *
+ * ⚠ 本函数只做纯计算，不做入参校验 —— 报名流程的必填校验在表单层。
+ * 直接喂非法值会得到非有限数：场次=0 → -Infinity，rating<0 → NaN。
+ * 对外暴露（计算器等）请用 safeCalcHuaweiScore。
  */
 export function calcHuaweiScore(s: SeasonStats): number {
   const score =
@@ -45,6 +49,56 @@ export function calcHuaweiScore(s: SeasonStats): number {
     ((s.adr + 100) / 200) *
     (1 - 3 / s.matches / 2)
   return Math.round(score * 100) / 100
+}
+
+/** 华为分各项的合法范围（计算器与表单共用，避免两处各写一套） */
+export const HUAWEI_LIMITS = {
+  ladderScore: { min: 0, max: 100_000, label: '天梯分' },
+  rating: { min: 0, max: 10, label: 'Rating' },
+  we: { min: 0, max: 100, label: 'WE' },
+  adr: { min: 0, max: 500, label: 'ADR' },
+  matches: { min: 1, max: 10_000, label: '场次' },
+  winrate: { min: 0, max: 100, label: '胜率' },
+} as const
+
+/**
+ * 带校验的华为分计算（对外可用）。
+ * 返回 { ok, score, error }：不抛异常，非法输入给出可读原因而不是 -Infinity / NaN。
+ *
+ * 入参接受 null —— 表单未填的项就是 null，比 undefined 更贴合实际使用场景。
+ *
+ * 场次下限为 1 而非 0：公式含 3/场次，场次为 0 会除零。
+ * 注：场次 1~2 时修正项 (1 - 3/场次/2) 为负，得分会是负数 —— 这是公式本身的性质，
+ * 这里照实计算，不做额外「修正」，避免计算器与报名流程算出不同结果。
+ */
+export function safeCalcHuaweiScore(s: {
+  [K in keyof SeasonStats]?: number | null
+}): {
+  ok: boolean
+  score: number | null
+  error: string | null
+} {
+  const keys = Object.keys(HUAWEI_LIMITS) as (keyof SeasonStats)[]
+  for (const k of keys) {
+    const lim = HUAWEI_LIMITS[k]
+    const v = s[k]
+    if (v == null || Number.isNaN(Number(v))) {
+      return { ok: false, score: null, error: `请填写${lim.label}` }
+    }
+    const n = Number(v)
+    if (!Number.isFinite(n)) {
+      return { ok: false, score: null, error: `${lim.label}不是有效数字` }
+    }
+    if (n < lim.min || n > lim.max) {
+      return { ok: false, score: null, error: `${lim.label}需在 ${lim.min} ~ ${lim.max} 之间` }
+    }
+  }
+
+  const score = calcHuaweiScore(s as SeasonStats)
+  if (!Number.isFinite(score)) {
+    return { ok: false, score: null, error: '计算结果无效，请检查填写的数据' }
+  }
+  return { ok: true, score, error: null }
 }
 
 /** 个人选手注册申请：选择报名赛事，填写选手姓名与完美 ID，自选近 3 赛季最高段位与最高 Rating（可选），选择在职状态（在职需填驻地和工号），上传最近三个已结束赛季中最高分赛季的战绩截图与天梯走势图，提交后由管理员审核 */

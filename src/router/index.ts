@@ -16,6 +16,7 @@ const router = createRouter({
         { path: 'register', name: 'register', component: () => import('@/views/Register.vue') },
         { path: 'my-team', name: 'my-team', component: () => import('@/views/MyTeam.vue') },
         { path: 'draft', name: 'draft', component: () => import('@/views/DraftPick.vue') },
+        { path: 'huawei-calc', name: 'huawei-calc', component: () => import('@/views/HuaweiCalc.vue') },
         { path: 'bet', name: 'bet', component: () => import('@/views/Bet.vue') },
         { path: 'forum', name: 'forum', component: () => import('@/views/Forum.vue') },
         { path: 'forum/:id', name: 'post-detail', component: () => import('@/views/PostDetail.vue') },
@@ -55,9 +56,9 @@ const router = createRouter({
 })
 
 // 待审核/被拒账号仅可访问的页面白名单（公开浏览 + 审核状态提示页 + 两个报名入口，否则新注册用户永远报不了名）
-const REVIEW_OPEN_PAGES = ['home', 'events', 'matches', 'standings', 'rankings', 'review-status', 'login', 'player-register', 'register', 'my-team', 'forum', 'post-detail', 'notifications']
+const REVIEW_OPEN_PAGES = ['home', 'events', 'matches', 'standings', 'rankings', 'review-status', 'login', 'player-register', 'register', 'my-team', 'forum', 'post-detail', 'notifications', 'huawei-calc']
 // 需登录才能使用的页面（未登录 / 游客一律跳转登录页，权限与游客一致）
-const AUTH_PAGES = ['booking', 'profile', 'notifications', 'player-register', 'register', 'my-team', 'bet', 'draft']
+const AUTH_PAGES = ['booking', 'profile', 'notifications', 'player-register', 'register', 'my-team', 'bet', 'draft', 'huawei-calc']
 
 /** 给 Promise 加超时竞速：超过 timeoutMs 直接放行，避免导航被挂起的请求无限阻塞 */
 function withTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T | undefined> {

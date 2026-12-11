@@ -52,12 +52,12 @@ const signupNav = computed(() => {
   if (isCaptain.value) items.push({ label: '选马', to: '/draft' })
   return items
 })
-
 const moreNav = computed(() => {
   const items: { label: string; to: string }[] = []
   if (canUseMemberPages.value) {
     items.push({ label: '约战录入', to: '/booking' })
     items.push({ label: '竞猜', to: '/bet' })
+    items.push({ label: '华为分计算器', to: '/huawei-calc' })
     items.push({ label: '消息中心', to: '/notifications' })
     items.push({ label: '个人中心', to: '/profile' })
   }
