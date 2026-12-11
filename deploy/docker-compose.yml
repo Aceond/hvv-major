@@ -39,6 +39,9 @@ services:
       # ⚠ 必须显式配置：gotrue 查询用户用 aud = $GOTRUE_JWT_AUD，
       # 不配则查 aud=''（空），而迁移用户的 aud='authenticated' → 登录永远 0 行
       GOTRUE_JWT_AUD: authenticated
+      # ⚠ 注册响应里的首个 token 会用内存中的 user.Role；不配默认组时该值为空串，
+      #   PostgREST 收到 role="" 直接 401 —— 新用户注册后第一小时所有接口全挂。
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${AUTH_DB_PASSWORD}@postgres:5432/postgres
       GOTRUE_API_HOST: 0.0.0.0

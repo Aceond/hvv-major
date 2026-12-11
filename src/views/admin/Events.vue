@@ -23,6 +23,8 @@ const form = reactive({
   start_at: '',
   end_at: '',
   description: '',
+  team_mode: 'draft' as 'draft' | 'open',
+  bench_limit: 3,
 })
 
 function statusType(s: EventStatus) {
@@ -48,6 +50,8 @@ function resetForm() {
     start_at: '',
     end_at: '',
     description: '',
+    team_mode: 'draft',
+    bench_limit: 3,
   })
 }
 
@@ -69,6 +73,8 @@ function openEdit(e: EventItem) {
     start_at: e.start_at ?? '',
     end_at: e.end_at ?? '',
     description: e.description ?? '',
+    team_mode: e.team_mode === 'open' ? 'open' : 'draft',
+    bench_limit: typeof e.bench_limit === 'number' ? e.bench_limit : 3,
   })
   dialogVisible.value = true
 }
@@ -89,6 +95,8 @@ async function save() {
       start_at: form.start_at || null,
       end_at: form.end_at || null,
       description: form.description || null,
+      team_mode: form.team_mode,
+      bench_limit: Math.max(0, Math.min(20, Math.trunc(form.bench_limit ?? 0))),
     }
     if (editingId.value) {
       await updateEvent(editingId.value, payload)
@@ -169,6 +177,14 @@ onMounted(load)
           <el-tag :type="statusType(row.status)" effect="plain">
             {{ EVENT_STATUS_LABEL[row.status as EventStatus] }}
           </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="队伍制度" width="150">
+        <template #default="{ row }">
+          <el-tag :type="row.team_mode === 'open' ? 'warning' : 'primary'" effect="plain">
+            {{ row.team_mode === 'open' ? '自建队报名' : '选马制' }}
+          </el-tag>
+          <span v-if="row.team_mode !== 'open'" class="bench-hint">替补 {{ row.bench_limit ?? 3 }} 人</span>
         </template>
       </el-table-column>
       <el-table-column label="报名时间" min-width="170">
@@ -255,6 +271,20 @@ onMounted(load)
         <el-form-item label="赛事简介">
           <el-input v-model="form.description" type="textarea" :rows="3" placeholder="赛事说明" />
         </el-form-item>
+        <el-form-item label="队伍制度">
+          <el-radio-group v-model="form.team_mode">
+            <el-radio value="draft">选马制</el-radio>
+            <el-radio value="open">自建队报名</el-radio>
+          </el-radio-group>
+          <span class="hint">
+            选马制：管理员分组分档、指定队长建队，队长在前台选人；选手不能自己建队。<br />
+            自建队报名：选手自己填队名报名，管理员在「战队报名审核」里配人。
+          </span>
+        </el-form-item>
+        <el-form-item v-if="form.team_mode === 'draft'" label="替补上限">
+          <el-input-number v-model="form.bench_limit" :min="0" :max="20" style="width: 160px" />
+          <span class="hint">每支队伍最多可选几名替补（0 = 不允许选替补）。首发固定 5 人（1-5 档各一人）。</span>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -299,5 +329,11 @@ onMounted(load)
   color: var(--cs2-text-muted);
   line-height: 1.6;
   margin-left: 8px;
+}
+
+.bench-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--cs2-text-muted);
 }
 </style>

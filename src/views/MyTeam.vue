@@ -21,8 +21,12 @@ const submitting = ref(false)
 const historyMatches = ref<Match[]>([])
 const historyLoading = ref(false)
 
-// 报名表单（无战队时展示，逻辑与「战队报名」一致）
+// 报名表单（无战队时展示，逻辑与「战队报名」一致；仅队伍制度为「自建队报名」的赛事可填）
 const form = reactive({ eventId: '', teamName: '', tag: '' })
+/** 可自建队报名的赛事（team_mode = open） */
+const openEvents = ref<EventItem[]>([])
+/** 报名中但采用选马制的赛事 */
+const draftEvents = ref<EventItem[]>([])
 
 // 赛事筛选：'' = 全部；审批状态跟随所选赛事
 const currentEvent = ref('')
@@ -171,7 +175,9 @@ async function submit() {
 onMounted(async () => {
   if (!auth.isLoggedIn) await auth.refresh()
   const signupEvents = await listSignupEvents()
-  form.eventId = signupEvents[0]?.id ?? ''
+  openEvents.value = signupEvents.filter((e) => e.team_mode === 'open')
+  draftEvents.value = signupEvents.filter((e) => e.team_mode !== 'open')
+  form.eventId = openEvents.value[0]?.id ?? ''
   await load()
 })
 </script>
@@ -369,38 +375,62 @@ onMounted(async () => {
           </div>
         </template>
 
-        <!-- 无战队：报名表单（逻辑与「战队报名」一致） -->
+        <!-- 无战队：报名表单（仅「自建队报名」制度的赛事） -->
         <template v-else>
           <div class="sec-title form-title">战队报名</div>
           <el-alert
-            type="info"
+            v-if="openEvents.length === 0 && draftEvents.length > 0"
+            type="warning"
             :closable="false"
-            title="报名流程"
-            description="选择本次要参加的赛事，填写战队信息提交报名（提交后你自动成为队长）。队员由管理员在后台从已通过个人注册的选手中为你的战队选择，队员不少于 5 人后战队即可通过审核。"
+            title="当前赛事采用选马制，不能自行建队"
+            :description="`报名中的赛事（${draftEvents.map((e) => e.name).join('、')}）由管理员分组分档并指定队长，队伍会自动创建。完成个人注册后，等待管理员指定你为队长即可在「选马」页组队。`"
+            class="tip"
+          >
+            <template #default>
+              <el-button size="small" type="primary" @click="$router.push({ name: 'player-register' })">
+                去个人注册
+              </el-button>
+            </template>
+          </el-alert>
+          <el-alert
+            v-else-if="openEvents.length === 0"
+            type="warning"
+            :closable="false"
+            title="暂无可报名赛事"
+            description="当前没有处于「报名中」状态的赛事，请联系管理员发布赛事后再来报名。"
             class="tip"
           />
-          <el-form label-width="90px" class="form">
-            <el-form-item label="报名赛事">
-              <el-select v-model="form.eventId" placeholder="选择本次报名的赛事" style="width: 100%">
-                <el-option
-                  v-for="e in events"
-                  :key="e.id"
-                  :label="`${e.name}${e.edition ? `（第 ${e.edition} 届）` : ''}`"
-                  :value="e.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="战队名称">
-              <el-input v-model="form.teamName" placeholder="例如：Nova Velocity" maxlength="30" />
-            </el-form-item>
-            <el-form-item label="战队 ID">
-              <el-input v-model="form.tag" placeholder="例如：NV11（字母或数字，长度不限）" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" :loading="submitting" @click="submit">提交报名</el-button>
-              <el-button @click="$router.push({ name: 'player-register' })">先去个人注册</el-button>
-            </el-form-item>
-          </el-form>
+          <template v-else>
+            <el-alert
+              type="info"
+              :closable="false"
+              title="报名流程"
+              description="选择本次要参加的赛事，填写战队信息提交报名（提交后你自动成为队长）。队员由管理员在后台从已通过个人注册的选手中为你的战队选择，队员不少于 5 人后战队即可通过审核。"
+              class="tip"
+            />
+            <el-form label-width="90px" class="form">
+              <el-form-item label="报名赛事">
+                <el-select v-model="form.eventId" placeholder="选择本次报名的赛事" style="width: 100%">
+                  <el-option
+                    v-for="e in openEvents"
+                    :key="e.id"
+                    :label="`${e.name}${e.edition ? `（第 ${e.edition} 届）` : ''}`"
+                    :value="e.id"
+                  />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="战队名称">
+                <el-input v-model="form.teamName" placeholder="例如：Nova Velocity" maxlength="30" />
+              </el-form-item>
+              <el-form-item label="战队 ID">
+                <el-input v-model="form.tag" placeholder="例如：NV11（字母或数字，长度不限）" />
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" :loading="submitting" @click="submit">提交报名</el-button>
+                <el-button @click="$router.push({ name: 'player-register' })">先去个人注册</el-button>
+              </el-form-item>
+            </el-form>
+          </template>
         </template>
       </el-card>
 

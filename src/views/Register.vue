@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import type { EventItem } from '@/api/types'
@@ -9,7 +9,10 @@ import { createTeam } from '@/api/registration'
 const auth = useAuthStore()
 const submitting = ref(false)
 const done = ref(false)
+/** 可自建队报名的赛事（队伍制度 = open） */
 const events = ref<EventItem[]>([])
+/** 报名中但采用选马制的赛事（用于提示为什么不能自建队） */
+const draftEvents = ref<EventItem[]>([])
 const eventsLoaded = ref(false)
 
 const form = reactive({
@@ -17,6 +20,12 @@ const form = reactive({
   teamName: '',
   tag: '',
 })
+
+/** 选马制赛事下的说明文案 */
+const draftTip = computed(
+  () =>
+    `报名中的赛事（${draftEvents.value.map((e) => e.name).join('、')}）由管理员分组分档并指定队长，队伍会自动创建。请先完成个人注册，等待管理员指定队长。`,
+)
 
 async function submit() {
   if (!auth.isLoggedIn) {
@@ -50,7 +59,9 @@ async function submit() {
 }
 
 onMounted(async () => {
-  events.value = await listSignupEvents()
+  const all = await listSignupEvents()
+  events.value = all.filter((e) => e.team_mode === 'open')
+  draftEvents.value = all.filter((e) => e.team_mode !== 'open')
   eventsLoaded.value = true
   form.eventId = events.value[0]?.id ?? ''
 })
@@ -75,7 +86,24 @@ onMounted(async () => {
     <!-- 注册表单 -->
     <el-card v-else class="register-card">
       <el-alert
-        v-if="eventsLoaded && events.length === 0"
+        v-if="eventsLoaded && events.length === 0 && draftEvents.length > 0"
+        type="warning"
+        :closable="false"
+        title="当前赛事采用选马制，不能自行建队"
+        :description="draftTip"
+        class="tip"
+      >
+        <template #default>
+          <div class="tip-body">
+            <p>{{ draftTip }}</p>
+            <el-button size="small" type="primary" @click="$router.push({ name: 'player-register' })">
+              去个人注册
+            </el-button>
+          </div>
+        </template>
+      </el-alert>
+      <el-alert
+        v-else-if="eventsLoaded && events.length === 0"
         type="warning"
         :closable="false"
         title="暂无可报名赛事"
@@ -83,7 +111,7 @@ onMounted(async () => {
         class="tip"
       />
 
-      <el-form label-width="90px">
+      <el-form v-if="events.length > 0" label-width="90px">
         <el-form-item label="报名赛事">
           <el-select
             v-model="form.eventId"
@@ -111,6 +139,7 @@ onMounted(async () => {
       </el-form>
 
       <el-alert
+        v-if="events.length > 0"
         type="info"
         :closable="false"
         title="报名流程"
@@ -131,5 +160,17 @@ onMounted(async () => {
 
 .tip {
   margin-bottom: 16px;
+}
+
+.tip-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tip-body p {
+  margin: 0;
+  line-height: 1.6;
 }
 </style>

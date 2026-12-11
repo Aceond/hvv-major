@@ -8,6 +8,7 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 import App from './App.vue'
 import router from './router'
 import { useAuthStore } from '@/stores/auth'
+import { supabase } from '@/lib/supabase'
 import './style.css'
 import './ui2.css'
 
@@ -22,6 +23,16 @@ app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')
+
+// 密码重置邮件可能把用户送回站内任意页面（历史链接 / 白名单未命中时回落到首页），
+// 只要 supabase-js 识别出 recovery 会话，就统一送到重置密码页。
+if (supabase) {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event !== 'PASSWORD_RECOVERY') return
+    if (router.currentRoute.value.name === 'reset-password') return
+    void router.push({ name: 'reset-password' })
+  })
+}
 
 // 挂机/切后台回来时主动刷新会话，避免 token 过期后首次点击才触发刷新、请求挂起导致界面无响应
 document.addEventListener('visibilitychange', () => {

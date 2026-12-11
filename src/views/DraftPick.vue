@@ -15,7 +15,7 @@ import {
   listMyCaptainTeams,
   listTradeCandidates,
   MAX_ACTIVE,
-  MAX_BENCHED,
+  DEFAULT_BENCH_LIMIT,
   pickDraftPlayer,
   releaseDraftPlayer,
   requestTrade,
@@ -45,10 +45,19 @@ const tradeMine = ref('')
 const tradeTheirs = ref('')
 
 const currentTeam = computed(() => teams.value.find((t) => t.id === currentTeamId.value) ?? null)
+/** 当前队伍所属赛事（替补上限按赛事配置） */
+const currentEvent = computed(
+  () => events.value.find((e) => e.id === currentTeam.value?.event_id) ?? null,
+)
+/** 本赛事的替补上限：管理员在后台按赛事自定，0 = 不允许选替补 */
+const benchLimit = computed(() => {
+  const n = currentEvent.value?.bench_limit
+  return typeof n === 'number' && n >= 0 ? n : DEFAULT_BENCH_LIMIT
+})
 const activeMembers = computed(() => roster.value.filter((m) => m.status === 'active'))
 const benchMembers = computed(() => roster.value.filter((m) => m.status === 'benched'))
 const activeFull = computed(() => activeMembers.value.length >= MAX_ACTIVE)
-const benchFull = computed(() => benchMembers.value.length >= MAX_BENCHED)
+const benchFull = computed(() => benchLimit.value <= 0 || benchMembers.value.length >= benchLimit.value)
 
 /** 首发已占用的档位 */
 const takenTiers = computed(
@@ -285,7 +294,7 @@ watch(currentTeamId, loadTeamData)
       <h1>选马</h1>
       <p>
         从你所在组别的待选池中挑选队员。首发 {{ MAX_ACTIVE }} 人（含队长），必须
-        <strong>1-5 档各一人</strong>；替补 {{ MAX_BENCHED }} 人，不限档位。
+        <strong>1-5 档各一人</strong>；替补 {{ benchLimit }} 人，不限档位。
       </p>
     </header>
 
@@ -311,7 +320,7 @@ watch(currentTeamId, loadTeamData)
             首发 {{ activeMembers.length }} / {{ MAX_ACTIVE }}
           </span>
           <span class="quota-chip" :class="{ full: benchFull }">
-            替补 {{ benchMembers.length }} / {{ MAX_BENCHED }}
+            替补 {{ benchMembers.length }} / {{ benchLimit }}
           </span>
           <span class="quota-tip">{{ groupName(currentTeam.group_id) }} · 仅可选择同组选手</span>
         </div>
@@ -424,7 +433,7 @@ watch(currentTeamId, loadTeamData)
             <li v-if="activeMembers.length === 0" class="r-empty">暂无首发</li>
           </ul>
 
-          <p class="roster-label">替补（{{ benchMembers.length }} / {{ MAX_BENCHED }}）</p>
+          <p class="roster-label">替补（{{ benchMembers.length }} / {{ benchLimit }}）</p>
           <ul class="roster">
             <li v-for="m in benchMembers" :key="m.member_id">
               <span class="r-name">{{ memberName(m) }}</span>

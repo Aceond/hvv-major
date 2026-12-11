@@ -327,9 +327,10 @@ export interface DraftPoolPlayer {
   benched_elsewhere: boolean
 }
 
-/** 正式队员 / 替补人数上限（与数据库函数保持一致） */
+/** 正式队员人数上限（与数据库函数保持一致；首发需 1-5 档各一人） */
 export const MAX_ACTIVE = 5
-export const MAX_BENCHED = 3
+/** 替补上限的兜底值：实际以赛事表的 bench_limit 为准（管理员在后台按赛事自定） */
+export const DEFAULT_BENCH_LIMIT = 3
 
 /** 我担任队长的战队（选马页只对这些队伍开放） */
 export async function listMyCaptainTeams(): Promise<Team[]> {

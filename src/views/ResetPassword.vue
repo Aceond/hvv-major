@@ -9,6 +9,8 @@ const router = useRouter()
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const ready = ref(false)
+/** 链接无效 / 已过期（等不到 recovery 会话） */
+const invalid = ref(false)
 
 const form = reactive({ password: '', confirm: '' })
 
@@ -31,11 +33,16 @@ const rules: FormRules = {
 
 onMounted(async () => {
   // 邮件链接会携带 recovery token，supabase-js 自动恢复会话；短暂等待其完成
-  for (let i = 0; i < 10; i++) {
+  let hasSession = false
+  for (let i = 0; i < 15; i++) {
     const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } }
-    if (data.session) break
+    if (data.session) {
+      hasSession = true
+      break
+    }
     await new Promise((r) => setTimeout(r, 200))
   }
+  invalid.value = !hasSession
   ready.value = true
 })
 
@@ -60,6 +67,12 @@ async function submit() {
     }
     form.password = ''
     form.confirm = ''
+    // 重置完成后退出 recovery 会话，避免带着临时登录态回首页造成「到底登没登上」的困惑
+    try {
+      await supabase?.auth.signOut()
+    } catch {
+      /* 退出失败不影响改密结果 */
+    }
     ElMessage.success('密码已重置，请使用新密码登录')
     router.push({ name: 'login' })
   } finally {
@@ -79,6 +92,18 @@ async function submit() {
         title="正在校验重置链接…"
         class="tip"
       />
+      <template v-else-if="invalid">
+        <el-alert
+          type="error"
+          :closable="false"
+          title="重置链接无效或已过期"
+          description="邮件里的重置链接只能使用一次，且有效期较短。请回到登录页重新申请一封重置邮件。"
+          class="tip"
+        />
+        <el-button type="primary" size="large" style="width: 100%" @click="router.push({ name: 'login' })">
+          返回登录页重新申请
+        </el-button>
+      </template>
       <template v-else>
         <el-form ref="formRef" :model="form" :rules="rules" label-width="0" size="large">
           <el-form-item prop="password">

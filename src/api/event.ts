@@ -187,6 +187,11 @@ export async function createEvent(input: Partial<EventItem>): Promise<EventItem 
       description: input.description,
       banner_url: input.banner_url ?? null,
       champion_image: input.champion_image ?? null,
+      team_mode: input.team_mode === 'open' ? 'open' : 'draft',
+      bench_limit:
+        typeof input.bench_limit === 'number'
+          ? Math.max(0, Math.min(20, Math.trunc(input.bench_limit)))
+          : 3,
     })
     .select('*')
     .single()

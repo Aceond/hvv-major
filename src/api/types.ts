@@ -47,6 +47,10 @@ export interface EventItem {
   champion_team_tag?: string | null // 冠军队伍队标（联表）
   banner_url?: string | null // 赛事 banner（压缩 data URL）
   champion_image?: string | null // 冠军展示图（压缩 data URL，可选）
+  /** 队伍制度：draft=选马制（管理员指定队长）/ open=选手自建队报名；缺省按 draft 处理 */
+  team_mode?: 'draft' | 'open'
+  /** 选马制下每队替补上限（管理员自定，0 = 不允许替补；缺省 3） */
+  bench_limit?: number | null
   created_at: string
 }
 
