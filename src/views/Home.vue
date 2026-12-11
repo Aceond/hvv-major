@@ -65,7 +65,14 @@ function romanToInt(s: string): number {
   return total
 }
 
-/** HUD 角标赛季信息：从标题末段提取届数（阿拉伯数字，或罗马数字如 HVV MAJOR XI → SEASON 11） */
+/**
+ * 数据库里最新一届的届数。
+ * 标题里没写届数时（配置读不到、或管理员只填了品牌名）用它兜底，
+ * 保证 HUD 角标和实际正在进行的赛事一致，而不是显示一个假的届数。
+ */
+const latestEdition = ref<number | null>(null)
+
+/** HUD 角标赛季信息：优先从标题末段提取届数，其次用数据库最新届数 */
 const editionLabel = computed(() => {
   const last = heroTitleParts.value[heroTitleParts.value.length - 1] ?? ''
   const num = last.replace(/\D/g, '')
@@ -75,7 +82,9 @@ const editionLabel = computed(() => {
     const n = romanToInt(last.toUpperCase())
     if (n > 0) return `SEASON ${n}`
   }
-  return 'SEASON 2026'
+  // 标题里没届数：用赛事列表里最新一届（比写死年份靠谱）
+  if (latestEdition.value) return `SEASON ${latestEdition.value}`
+  return 'SEASON'
 })
 
 function matchStatusType(status: Match['status']) {
@@ -101,10 +110,24 @@ function formatTime(s: string | null) {
 }
 
 onMounted(async () => {
-  const [cfg, matches, evs] = await Promise.all([getSiteConfig(), listThisWeekMatches(), listEvents()])
+  // ⚠ 三个请求必须各自独立兜底，不能用 Promise.all：
+  // Promise.all 只要有一个 reject 整个就 reject，后面的赋值一行都不会执行，
+  // 首页会永远停在代码里写死的默认标题「HVV MAJOR 11」——届数看着就错了。
+  // 实测本周赛程查询要 2.5s，弱网/内网下它超时就会把站点标题一起拖死。
+  const [cfg, matches, evs] = await Promise.all([
+    getSiteConfig().catch(() => ({ ...DEFAULT_SITE_CONFIG })),
+    listThisWeekMatches().catch(() => [] as Match[]),
+    listEvents().catch(() => [] as EventItem[]),
+  ])
   config.value = cfg
   weekMatches.value = matches
-  await buildCarousel(evs)
+  // 列表按届数倒序，第一条即最新一届
+  latestEdition.value = evs[0]?.edition ?? null
+  try {
+    await buildCarousel(evs)
+  } catch {
+    /* 轮播失败不影响标题与赛程展示 */
+  }
   const { start, end } = thisWeekRange()
   weekLabel.value = `${start.slice(5).replace('-', '.')} - ${end.slice(5).replace('-', '.')}`
 })

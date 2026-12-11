@@ -5,6 +5,7 @@ import { ArrowDown, Bell, Menu } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import { countUnreadNotifications } from '@/api/notifications'
+import { listMyCaptainTeams } from '@/api/draft'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,11 +27,31 @@ const primaryNav = [
   { label: '论坛', to: '/forum' },
 ]
 
-const signupNav = [
-  { label: '个人注册', to: '/player/register' },
-  { label: '战队报名', to: '/register' },
-  { label: '我的战队', to: '/my-team' },
-]
+/** 当前用户是否担任某支队伍的队长（决定是否展示「选马」入口） */
+const isCaptain = ref(false)
+
+async function refreshCaptain() {
+  if (!canUseMemberPages.value) {
+    isCaptain.value = false
+    return
+  }
+  try {
+    isCaptain.value = (await listMyCaptainTeams()).length > 0
+  } catch {
+    isCaptain.value = false
+  }
+}
+
+const signupNav = computed(() => {
+  const items = [
+    { label: '个人注册', to: '/player/register' },
+    { label: '战队报名', to: '/register' },
+    { label: '我的战队', to: '/my-team' },
+  ]
+  // 选马入口只给队长（管理员后台指定后才会出现）
+  if (isCaptain.value) items.push({ label: '选马', to: '/draft' })
+  return items
+})
 
 const moreNav = computed(() => {
   const items: { label: string; to: string }[] = []
@@ -82,8 +103,10 @@ async function signOut() {
 }
 
 onMounted(refreshUnread)
+onMounted(refreshCaptain)
 watch(() => route.fullPath, refreshUnread)
 watch(() => auth.user?.id, refreshUnread)
+watch(() => auth.user?.id, refreshCaptain)
 </script>
 
 <template>

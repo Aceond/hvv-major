@@ -35,7 +35,7 @@ const demoNotifications: NotificationItem[] = [
     user_id: 'demo-player',
     type: 'application_approved',
     title: '报名审核通过',
-    body: '你提交的「HVV MAJOR 11」个人选手报名已通过审核，已进入选手池。队长创建战队时可在此选手池中选择你。',
+    body: '你提交的「HWCS MAJOR 12」个人选手报名已通过审核，已进入选手池。队长创建战队时可在此选手池中选择你。',
     event_id: null,
     application_id: 'app-demo-2',
     is_read: true,

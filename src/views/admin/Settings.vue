@@ -36,11 +36,14 @@ async function save() {
 
     <el-form :model="form" label-width="110px" class="form">
       <el-form-item label="Hero 标题">
-        <el-input v-model="form.brand_title" placeholder="如：HVV MAJOR 11" />
-        <span class="hint">首个单词正常色显示，其余部分自动高亮</span>
+        <el-input v-model="form.brand_title" placeholder="如：HWCS MAJOR 12" />
+        <span class="hint">
+          首个单词正常色显示，其余部分自动高亮。<strong>届数请写在这里</strong>（如 12），
+          首页角标会从标题末段提取；不写届数则回退显示最新一届。
+        </span>
       </el-form-item>
       <el-form-item label="标题上方小字">
-        <el-input v-model="form.brand_overline" placeholder="如：HVV MAJOR 2026 · COUNTER-STRIKE 2" />
+        <el-input v-model="form.brand_overline" placeholder="如：HWCS MAJOR 12 火热报名中" />
       </el-form-item>
       <el-form-item label="标题下方标语">
         <el-input v-model="form.brand_slogan" placeholder="宣传标语" />

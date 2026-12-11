@@ -26,6 +26,7 @@ const groups = [
     items: [
       { label: '账号审核', to: '/admin/accounts' },
       { label: '选手审核', to: '/admin/players' },
+      { label: '选马分组', to: '/admin/draft' },
       { label: '战队审核', to: '/admin/teams' },
     ],
   },

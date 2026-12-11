@@ -10,12 +10,17 @@ export interface SiteConfig {
   require_account_review: boolean // 账号注册审核开关：true=新注册账号需管理员审核
 }
 
+/**
+ * 兜底配置（数据库读不到 / 演示模式时使用）。
+ * ⚠ 标题里**不要写死届数**：写死了「11」的话，只要数据库一次读不到，首页就会显示一个
+ * 已经过期的届数，比"没有标题"更糟（用户以为还在打第 11 届）。
+ * 这里用不含届数的品牌名，届数由数据库配置的 brand_title 决定。
+ */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  brand_title: 'HVV MAJOR 11',
-  brand_overline: 'HVV MAJOR 2026 · COUNTER-STRIKE 2',
+  brand_title: 'HWCS MAJOR',
+  brand_overline: 'COUNTER-STRIKE 2 赛事平台',
   brand_slogan: '战队报名 · 赛程赛制 · 积分排名 — 一站式 CS2 赛事平台',
-  notice:
-    '本系统为框架阶段骨架，赛程、比分与统计由管理员在后台录入维护。（此区域用于展示赛事公告）',
+  notice: '赛事公告请在后台「站点配置」中维护。',
   require_account_review: true,
 }
 
@@ -37,7 +42,21 @@ export async function getSiteConfig(): Promise<SiteConfig> {
     .select('brand_title, brand_overline, brand_slogan, notice, require_account_review')
     .eq('id', 1)
     .maybeSingle()
-  if (data) return { ...DEFAULT_SITE_CONFIG, ...data }
+  if (data) {
+    // 逐字段兜底：数据库里某个字段为 null / 空串时回退默认值，避免首页出现空白标题
+    const merged = { ...DEFAULT_SITE_CONFIG, ...data }
+    return {
+      ...merged,
+      brand_title: merged.brand_title?.trim() || DEFAULT_SITE_CONFIG.brand_title,
+      brand_overline: merged.brand_overline?.trim() || DEFAULT_SITE_CONFIG.brand_overline,
+      brand_slogan: merged.brand_slogan?.trim() || DEFAULT_SITE_CONFIG.brand_slogan,
+      notice: merged.notice?.trim() || DEFAULT_SITE_CONFIG.notice,
+      require_account_review:
+        typeof merged.require_account_review === 'boolean'
+          ? merged.require_account_review
+          : DEFAULT_SITE_CONFIG.require_account_review,
+    }
+  }
   return { ...DEFAULT_SITE_CONFIG }
 }
 
