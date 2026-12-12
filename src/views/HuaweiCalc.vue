@@ -137,7 +137,7 @@ async function copyForRegister() {
               style="width: 100%"
             />
             <div class="form-tip">
-              客户端「数据 → 个人主页」右上角「天梯当前」的数字，直接抄，<b>不要按段位星数换算</b>
+              S 段每颗星 +30 分，总分 = 2400 + 30 × 星数（例如 5 颗星填 2550）
             </div>
           </el-form-item>
 

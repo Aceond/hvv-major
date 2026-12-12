@@ -492,7 +492,7 @@ onMounted(async () => {
           />
           <div class="form-tip">
             完美对战平台本赛季天梯分（必填，用于计算华为分）。<br />
-            客户端个人页显示多少就填多少，<b>不要按段位星数自己换算</b>
+            S 段每颗星 +30 分，总分 = 2400 + 30 × 星数（例如 5 颗星填 2550）
           </div>
         </el-form-item>
         <el-form-item label="本赛季 Rating">
