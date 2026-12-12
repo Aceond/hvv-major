@@ -8,6 +8,7 @@ import type { ApplicationStatus, EmploymentStatus, EventItem, PlayerApplication 
 import { CS2_RANKS } from '@/api/types'
 import { listSignupEvents } from '@/api/event'
 import { calcHuaweiScore, listMyPlayerApplication, submitPlayerApplication } from '@/api/registration'
+import StatsGuide from '@/components/StatsGuide.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -59,6 +60,16 @@ const huaweiScore = computed(() => {
     winrate: form.seasonWinrate!,
   })
 })
+
+/** 传给 StatsGuide 算软预警（只提示，不拦截提交） */
+const guideStats = computed(() => ({
+  ladderScore: form.ladderScore,
+  rating: form.seasonRating,
+  we: form.seasonWe,
+  adr: form.seasonAdr,
+  matches: form.seasonMatches,
+  winrate: form.seasonWinrate,
+}))
 
 const fileList = ref<UploadUserFile[]>([])
 const screenshots = ref<string[]>([])
@@ -385,6 +396,7 @@ onMounted(async () => {
       />
 
       <el-form label-width="110px" class="form">
+        <StatsGuide :stats="guideStats" />
         <el-form-item label="账号邮箱">
           <el-input :model-value="auth.user?.email ?? '-'" disabled />
         </el-form-item>
@@ -480,7 +492,7 @@ onMounted(async () => {
           />
           <div class="form-tip">
             完美对战平台本赛季天梯分（必填，用于计算华为分）。<br />
-            S 段每颗星 +30 分，总分 = 2400 + 30 × 星数（例如 5 颗星填 2550）
+            客户端个人页显示多少就填多少，<b>不要按段位星数自己换算</b>
           </div>
         </el-form-item>
         <el-form-item label="本赛季 Rating">

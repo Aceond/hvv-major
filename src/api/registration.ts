@@ -62,6 +62,102 @@ export const HUAWEI_LIMITS = {
 } as const
 
 /**
+ * 各项的「合理范围」—— 超出只给软提示，不拦截提交。
+ *
+ * 阈值来自 2026-12-13 实测的完美天梯排名数据（S24/S25/S26 各前 500 名，共 1500 条）：
+ *   天梯分 2575 ~ 4014 | WE 7.48 ~ 12.68 | ADR 55 ~ 128 | RATING PRO 0.79 ~ 1.76 | 胜率 40% ~ 95%
+ * 取实测区间再向外放宽，留足余量 —— 目的是拦住「把总伤害当 ADR 填」这类量级错误，
+ * 不是拿排行榜头部选手的分布去卡普通选手。
+ *
+ * ⚠ 故意不用它做硬校验：排行榜只覆盖前 1 万名（最低 2383 分），普通选手本来就在分布外，
+ * 硬拦会把大量正常报名挡在门外。
+ */
+export const PLAUSIBLE_RANGES = {
+  ladderScore: { min: 100, max: 4500, label: '天梯分' },
+  rating: { min: 0.3, max: 3, label: 'Rating' },
+  we: { min: 0, max: 25, label: 'WE' },
+  adr: { min: 20, max: 200, label: 'ADR' },
+  matches: { min: 1, max: 2000, label: '场次' },
+  winrate: { min: 0, max: 100, label: '胜率' },
+} as const
+
+/** 单条软提示：field 对应 SeasonStats 的键，message 直接展示给选手 */
+export interface PlausibilityWarning {
+  field: keyof SeasonStats
+  message: string
+}
+
+/**
+ * 检查一组战绩数据是否有「一眼就不对」的项。
+ * 只返回提示，永远不返回错误 —— 调用方不得据此拦截提交。
+ *
+ * 未填（null / undefined / NaN）的项直接跳过：必填校验是表单的事，
+ * 这里只管「填了但填得不像话」。
+ */
+export function checkPlausibility(s: {
+  [K in keyof SeasonStats]?: number | null
+}): PlausibilityWarning[] {
+  const out: PlausibilityWarning[] = []
+
+  for (const k of Object.keys(PLAUSIBLE_RANGES) as (keyof SeasonStats)[]) {
+    const raw = s[k]
+    if (raw == null) continue
+    const n = Number(raw)
+    if (!Number.isFinite(n)) continue
+    const range = PLAUSIBLE_RANGES[k]
+    if (n < range.min || n > range.max) {
+      out.push({
+        field: k,
+        message: `${range.label}填的是 ${n}，常见范围是 ${range.min} ~ ${range.max}，确认下是不是看错行了`,
+      })
+    }
+  }
+
+  // 量级错误：ADR 填成了总伤害 / 总回合数（真实 ADR 在 55~128，量级错误会到几千几万）
+  if (s.adr != null && Number(s.adr) > 200) {
+    out.push({
+      field: 'adr',
+      message: 'ADR 是「场均伤害」，不是总伤害。完美平台个人页显示的 ADR 一般在 50 ~ 130 之间',
+    })
+  }
+
+  // 量级错误：胜率填成了小数（0.55 而不是 55）
+  if (s.winrate != null && Number(s.winrate) > 0 && Number(s.winrate) <= 1) {
+    out.push({
+      field: 'winrate',
+      message: `胜率要填百分数：${s.winrate} 应该是 ${Number(s.winrate) * 100}%（填 ${Number(
+        (Number(s.winrate) * 100).toFixed(1),
+      )}）`,
+    })
+  }
+
+  // 量级错误：Rating 填成了百分制评分（Rating PRO 常见 0.8 ~ 1.8）
+  if (s.rating != null && Number(s.rating) > 3) {
+    out.push({
+      field: 'rating',
+      message: 'Rating 是 1.0 左右的比值（常见 0.8 ~ 1.8），不是百分制评分',
+    })
+  }
+
+  // 场次与胜率自相矛盾：胜率不是 0/100 时，场次至少要够 1/(胜率) 才能成立
+  if (s.matches != null && s.winrate != null) {
+    const m = Number(s.matches)
+    const w = Number(s.winrate)
+    if (m > 0 && w > 0 && w < 100 && Number.isFinite(m) && Number.isFinite(w)) {
+      const minMatches = 100 / w
+      if (m < minMatches - 1e-9) {
+        out.push({
+          field: 'matches',
+          message: `场次 ${m} 配不上 ${w}% 的胜率（至少要 ${Math.ceil(minMatches)} 场），核对下这两个数`,
+        })
+      }
+    }
+  }
+
+  return out
+}
+
+/**
  * 带校验的华为分计算（对外可用）。
  * 返回 { ok, score, error }：不抛异常，非法输入给出可读原因而不是 -Infinity / NaN。
  *
