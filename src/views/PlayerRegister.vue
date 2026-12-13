@@ -352,7 +352,8 @@ onMounted(async () => {
       <el-step title="加入战队（队长选人）" />
     </el-steps>
 
-    <el-card class="register-card">
+    <div class="register-layout">
+      <el-card class="register-card">
       <el-alert
         v-if="status === 'pending'"
         type="warning"
@@ -396,7 +397,6 @@ onMounted(async () => {
       />
 
       <el-form label-width="110px" class="form">
-        <StatsGuide :stats="guideStats" />
         <el-form-item label="账号邮箱">
           <el-input :model-value="auth.user?.email ?? '-'" disabled />
         </el-form-item>
@@ -600,6 +600,12 @@ onMounted(async () => {
       </el-form>
     </el-card>
 
+    <!-- 右栏：数值对照图（窄屏时回到表单上方，单列显示） -->
+    <aside class="guide-aside">
+      <StatsGuide :stats="guideStats" />
+    </aside>
+    </div>
+
     <!-- 截图放大查看器 -->
     <el-image-viewer
       v-if="previewVisible"
@@ -630,8 +636,37 @@ onMounted(async () => {
   margin-bottom: 24px;
 }
 
+.register-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
 .register-card {
   max-width: 620px;
+}
+
+/* 右栏跟随滚动：对着图填表时图不能滚出视野，超高时栏内自滚 */
+.guide-aside {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+}
+
+@media (max-width: 1080px) {
+  .register-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    /* 单列时指引回到表单上方，先看图再填表 */
+    order: -1;
+  }
 }
 
 .tip {
