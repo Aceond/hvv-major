@@ -396,7 +396,7 @@ onMounted(async () => {
         class="tip"
       />
 
-      <el-form label-width="110px" class="form">
+      <el-form label-width="124px" class="form">
         <el-form-item label="账号邮箱">
           <el-input :model-value="auth.user?.email ?? '-'" disabled />
         </el-form-item>
@@ -674,9 +674,97 @@ onMounted(async () => {
 }
 
 .form-tip {
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.45;
   color: var(--cs2-text-muted);
-  line-height: 1.5;
+}
+
+/* ---------------------------------------------------------------
+ * 表单改成「报名指引视频」里的紧凑格式：细行、标签右对齐、聚焦行整体高亮。
+ * 视频和真实页长得一样，选手照着视频做才不会认错框。
+ * --------------------------------------------------------------- */
+.form :deep(.el-form-item) {
+  margin-bottom: 8px;
+}
+
+.form :deep(.el-form-item__label) {
+  height: 30px;
+  line-height: 30px;
+  padding-right: 14px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--cs2-text-muted);
+}
+
+.form :deep(.el-form-item__content) {
+  line-height: 30px;
+}
+
+/* 控件占满整行，说明文字整体落到下一行（EP 的内容区是 flex，不锁宽度会并排） */
+.form :deep(.el-input),
+.form :deep(.el-select),
+.form :deep(.el-input-number) {
+  width: 100%;
+}
+
+.form .form-tip {
+  flex: 0 0 100%;
+  width: 100%;
+}
+
+.form :deep(.el-input__wrapper),
+.form :deep(.el-select__wrapper) {
+  min-height: 30px;
+  padding: 0 10px;
+  background: var(--ui-surface-3, #1e2531);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--ui-border-strong, #3b4658) inset;
+}
+
+.form :deep(.el-input__inner) {
+  height: 28px;
+  line-height: 28px;
+  font-size: 13px;
+}
+
+/* 数字框默认居中，改成和视频一致左对齐 */
+.form :deep(.el-input-number .el-input__inner) {
+  text-align: left;
+}
+
+.form :deep(.el-input.is-disabled .el-input__wrapper) {
+  background: var(--ui-surface-2, #171c26);
+}
+
+/* 数字框：右侧加减按钮压成两枚小钮 */
+.form :deep(.el-input-number.is-controls-right .el-input__wrapper) {
+  padding-right: 32px;
+}
+
+.form :deep(.el-input-number__decrease),
+.form :deep(.el-input-number__increase) {
+  width: 28px;
+  height: 15px;
+  line-height: 15px;
+}
+
+.form :deep(.el-radio-button__inner) {
+  height: 30px;
+  padding: 0 18px;
+  font-size: 13px;
+  line-height: 28px;
+  border-radius: 2px;
+}
+
+/* 聚焦行：标签变橙加粗 + 输入框橙边光晕 */
+.form :deep(.el-form-item:focus-within .el-form-item__label) {
+  font-weight: 700;
+  color: var(--ui-primary);
+}
+
+.form :deep(.el-form-item:focus-within .el-input__wrapper),
+.form :deep(.el-form-item:focus-within .el-select__wrapper) {
+  box-shadow: 0 0 0 1px var(--ui-primary) inset, 0 0 0 2px rgba(255, 176, 32, 0.25);
 }
 
 .huawei-score {
