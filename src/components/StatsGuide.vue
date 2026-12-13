@@ -43,50 +43,82 @@ defineExpose({ warningByField })
       <div class="guide-body">
         <p class="guide-lead">
           打开<b>完美世界竞技平台</b> → 顶部导航「<b>数据</b>」→「<b>个人主页</b>」，
-          六个数值就在同一屏上，对着下表逐项抄。
+          对着下图圈出来的编号逐项抄。截图已做隐私处理，仅作位置示意。
         </p>
+
+        <figure class="guide-figure">
+          <a href="/images/stats-guide.png" target="_blank" rel="noopener">
+            <img
+              src="/images/stats-guide.png"
+              alt="完美平台个人主页截图，圈出报名表各项对应的位置（已打码个人隐私）"
+              class="guide-img"
+              loading="lazy"
+            />
+          </a>
+          <figcaption class="guide-caption">
+            圆圈编号与下表「位置」一栏对应；点击图片可放大查看
+          </figcaption>
+        </figure>
 
         <table class="guide-table">
           <thead>
             <tr>
               <th>报名表填的</th>
-              <th>客户端上显示的</th>
-              <th>位置 / 说明</th>
+              <th>位置</th>
+              <th>客户端上显示的 / 说明</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>本赛季天梯分</td>
-              <td>段位 + 星数</td>
+              <td>①</td>
               <td>
-                看右上角段位徽章，<b>按星数换算</b>：总分 = 2400 + 30 × 星数。
+                右上角段位徽章，<b>按星数换算</b>：总分 = 2400 + 30 × 星数。
                 例如 S 段 5 颗星就填 <b>2550</b>
               </td>
             </tr>
             <tr>
               <td>本赛季 WE</td>
-              <td>WE 胜魁评价</td>
-              <td>左侧第一个圆环里的数，如 <b>12.0</b></td>
+              <td>②</td>
+              <td>第一个圆环「WE 胜魁评价」，如 <b>12.0</b></td>
             </tr>
             <tr>
               <td>本赛季 Rating</td>
-              <td>Rating Pro</td>
-              <td>第二个圆环里的数，如 <b>1.48</b></td>
+              <td>③</td>
+              <td>第二个圆环「Rating Pro」，如 <b>1.48</b></td>
             </tr>
             <tr>
               <td>本赛季场次</td>
-              <td>赛季场次</td>
-              <td>中间一排，如 <b>7</b></td>
+              <td>④</td>
+              <td>「赛季场次」，如 <b>7</b></td>
             </tr>
             <tr>
               <td>本赛季胜率</td>
-              <td>胜率</td>
-              <td>中间一排，71% 就填 <b>71</b>，别填 0.71</td>
+              <td>⑤</td>
+              <td>「胜率」，71% 就填 <b>71</b>，别填 0.71</td>
             </tr>
             <tr>
               <td>本赛季 ADR</td>
-              <td>ADR</td>
-              <td>下排第一个，场均伤害，如 <b>103</b>。<b>不是</b>总伤害</td>
+              <td>⑥</td>
+              <td>「ADR」场均伤害，如 <b>103</b>。<b>不是</b>总伤害</td>
+            </tr>
+            <tr>
+              <td>天梯走势图</td>
+              <td>⑦</td>
+              <td>「个人表现」折线图 —— 报名要传的那张</td>
+            </tr>
+            <tr>
+              <td>最高段位</td>
+              <td>⑧</td>
+              <td>走势图上<b>近三赛季里最高的那颗徽章</b>，例如此处 S24 的 <b>A+</b></td>
+            </tr>
+            <tr>
+              <td>最高赛季 Rating</td>
+              <td>⑨</td>
+              <td>
+                指<b>最高段位那个赛季</b>的 ③，例如此处 S24 的 Rating Pro。
+                仅作审核参考，<b>不参与华为分计算</b>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -151,6 +183,24 @@ defineExpose({ warningByField })
 .guide-table b,
 .guide-tips b {
   color: var(--cs2-text);
+}
+
+.guide-figure {
+  margin: 0 0 12px;
+}
+
+.guide-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--cs2-border-strong);
+  cursor: zoom-in;
+}
+
+.guide-caption {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--cs2-text-muted);
 }
 
 .guide-table {
