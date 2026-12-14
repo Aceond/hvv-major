@@ -7,7 +7,7 @@
  *
  * 预警只提示、绝不拦截：排行榜只覆盖前 1 万名，普通选手本来就在分布外。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { checkPlausibility, type SeasonStats } from '@/api/registration'
 
 const props = withDefaults(
@@ -16,9 +16,13 @@ const props = withDefaults(
     stats: { [K in keyof SeasonStats]?: number | null }
     /** 默认是否展开指引（报名页建议展开，计算器可收起） */
     defaultOpen?: boolean
+    /** 是否显示「看视频指引」入口 */
+    showVideo?: boolean
   }>(),
-  { defaultOpen: true },
+  { defaultOpen: true, showVideo: true },
 )
+
+const videoVisible = ref(false)
 
 const warnings = computed(() => checkPlausibility(props.stats))
 
@@ -32,11 +36,24 @@ const warningByField = computed(() => {
   return map
 })
 
-defineExpose({ warningByField })
+defineExpose({
+  warningByField,
+  /** 供外层（如报名页顶部按钮）打开视频 */
+  openVideo: () => {
+    videoVisible.value = true
+  },
+})
 </script>
 
 <template>
   <div class="stats-guide">
+    <div v-if="showVideo" class="guide-video-bar">
+      <span>懒得看文字？</span>
+      <button type="button" class="guide-video-btn" @click="videoVisible = true">
+        ▶ 看 1 分钟报名指引视频
+      </button>
+    </div>
+
     <details class="guide-box" :open="defaultOpen">
       <summary class="guide-summary">这些数值去哪看？点开对照</summary>
 
@@ -145,12 +162,73 @@ defineExpose({ warningByField })
       </li>
     </ul>
     <p v-else class="warn-ok">填的数值都在常见范围内。</p>
+
+    <!-- 报名指引视频：画面里的表单就是真实报名页，照着做不会认错框 -->
+    <el-dialog
+      v-model="videoVisible"
+      title="报名指引视频"
+      width="min(920px, 94vw)"
+      align-center
+      destroy-on-close
+    >
+      <video
+        class="guide-video"
+        src="/videos/register-guide.mp4"
+        poster="/images/register-guide-poster.jpg"
+        controls
+        playsinline
+        preload="metadata"
+      />
+      <div class="guide-video-tip">
+        视频里的表单就是真实报名页的表单，数值位置对照圈出来的编号图。
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <style scoped>
 .stats-guide {
   margin-bottom: 16px;
+}
+
+.guide-video-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--cs2-text-muted);
+}
+
+.guide-video-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cs2-accent);
+  background: transparent;
+  border: 1px solid var(--cs2-accent);
+  cursor: pointer;
+}
+
+.guide-video-btn:hover {
+  color: #111;
+  background: var(--cs2-accent);
+}
+
+.guide-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 1px solid var(--cs2-border-strong);
+}
+
+.guide-video-tip {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--cs2-text-muted);
 }
 
 .guide-box {

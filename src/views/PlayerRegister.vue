@@ -13,6 +13,8 @@ import StatsGuide from '@/components/StatsGuide.vue'
 const auth = useAuthStore()
 const route = useRoute()
 const saving = ref(false)
+/** 指向右栏 StatsGuide，用它打开指引视频（弹窗只维护一份） */
+const guideRef = ref<InstanceType<typeof StatsGuide> | null>(null)
 const status = ref<ApplicationStatus | null>(null)
 const events = ref<EventItem[]>([])
 const eventsLoaded = ref(false)
@@ -344,6 +346,9 @@ onMounted(async () => {
       <el-button size="small" plain @click="$router.push('/huawei-calc')">
         打开华为分计算器
       </el-button>
+      <el-button size="small" type="primary" plain @click="guideRef?.openVideo()">
+        看视频指引（1 分钟）
+      </el-button>
     </div>
 
     <el-steps :active="status === 'approved' ? 2 : 1" align-center class="steps">
@@ -602,7 +607,7 @@ onMounted(async () => {
 
     <!-- 右栏：数值对照图（窄屏时回到表单上方，单列显示） -->
     <aside class="guide-aside">
-      <StatsGuide :stats="guideStats" />
+      <StatsGuide ref="guideRef" :stats="guideStats" :show-video="false" />
     </aside>
     </div>
 
